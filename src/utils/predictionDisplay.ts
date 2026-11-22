@@ -1,6 +1,5 @@
 import type { Prediction } from "@/types/prediction";
-import { predictionOutcome } from "@/services/predictionService";
-import { OUTCOME_LABELS, PREDICTION_ERRORS } from "@/constants/app";
+import { PREDICTION_ERRORS } from "@/constants/app";
 import { CLINICAL_FIELDS } from "@/constants/clinicalFields";
 import type { ClinicalField } from "@/constants/clinicalFields";
 
@@ -20,18 +19,44 @@ export function formatChance(value: number) {
   return percent < 1 ? "<1%" : `${Math.round(percent)}%`;
 }
 
-/** Headline percentage: only for a successful screening with an X-ray (fused score). Clinical-only results show the
- *  label alone (team decision). */
+/** Headline percentage of a successful screening, with or without an X-ray (PG gives one number for both). */
 export function mainChance(prediction: Prediction): number | null {
-  if (prediction.status !== "SUCCESS" || !prediction.coAnh) return null;
-  return prediction.pGhep;
+  if (prediction.status !== "SUCCESS") return null;
+  return prediction.xacSuat;
 }
 
-/** Short result for tables: the label, plus the percentage with an X-ray. */
+/** "In 10 people with the same information, about N had a positive screening": N = round(chance × 10). */
+export function chanceInTen(value: number) {
+  const n = Math.round(value * 10);
+  return n <= 0 ? "chưa đến 1 người" : n >= 10 ? "gần như cả 10 người" : `khoảng ${n} người`;
+}
+
+const NO_IMAGE_DATA = /^Dữ liệu học gần như không có ca có phim ở (.+?);/;
+
+/** The backend warnings, reworded where they speak about training data. */
+export function resultWarnings(prediction: Prediction): string[] {
+  return (prediction.canhBao ?? [])
+    .filter((text) => text.trim())
+    .map((text) => {
+      const place = NO_IMAGE_DATA.exec(text)?.[1];
+      return place
+        ? `Dữ liệu khám ở ${place} gần như không có phim X-quang; kết quả kèm ảnh kém tin cậy.`
+        : text;
+    });
+}
+
+/** "Phim X-quang" column and filter of the history table. */
+export const FILM_LABELS = { co: "Có phim", khong: "Không phim" } as const;
+export type FilmFilter = keyof typeof FILM_LABELS;
+
+export function filmKey(prediction: Prediction): FilmFilter {
+  return prediction.image ? "co" : "khong";
+}
+
+/** Short result for tables: the percentage, or "Lỗi" for a failed screening. */
 export function shortResult(prediction: Prediction) {
-  const label = OUTCOME_LABELS[predictionOutcome(prediction)];
   const chance = mainChance(prediction);
-  return chance === null ? label : `${label} · ${formatChance(chance)}`;
+  return chance === null ? "Lỗi" : formatChance(chance);
 }
 
 export function predictionErrorText(prediction: Prediction) {
@@ -100,6 +125,42 @@ function joinVi(items: string[]) {
   return `${items.slice(0, -1).join(", ")} và ${items[items.length - 1]}`;
 }
 
+/** "Tuổi nghề 12 năm · ho, khó thở · đang hút thuốc"; null when nothing relevant was recorded. */
+export function recordedFactsLine(prediction: Prediction): string | null {
+  const { symptoms, smoking, yearsInJob } = recordedFactors(prediction);
+  const parts: string[] = [];
+  if (yearsInJob !== null) parts.push(`Tuổi nghề ${numberFormat.format(yearsInJob)} năm`);
+  if (symptoms.length) parts.push(symptoms.join(", "));
+  if (smoking) parts.push("đang hút thuốc");
+  return parts.length ? parts.join(" · ") : null;
+}
+
+const visitKey = (prediction: Prediction) =>
+  `${prediction.examDate ?? ""}|${prediction.createdAt ?? ""}`;
+
+/** The successful screening of the same person right before `current` (by exam date, then creation time). */
+export function previousSuccess(list: Prediction[], current: Prediction): Prediction | null {
+  const key = visitKey(current);
+  let best: Prediction | null = null;
+  for (const item of list) {
+    if (item.id === current.id || item.status !== "SUCCESS" || item.xacSuat === null) continue;
+    if (current.user?.id && item.user?.id && item.user.id !== current.user.id) continue;
+    if (visitKey(item) >= key) continue;
+    if (!best || visitKey(item) > visitKey(best)) best = item;
+  }
+  return best;
+}
+
+/** Difference in whole percentage points between two shown percentages (both rounded first). */
+export function pointsBetween(current: number, previous: number) {
+  return Math.round(current * 100) - Math.round(previous * 100);
+}
+
+/** "Tăng 5 điểm %", "Giảm 3 điểm %" or "Không đổi". */
+export function changeLabel(points: number) {
+  return points > 0 ? `Tăng ${points} điểm %` : points < 0 ? `Giảm ${-points} điểm %` : "Không đổi";
+}
+
 export interface ResultInsight {
   /** One or two sentences on what the result means for this screening. */
   comment: string;
@@ -108,59 +169,30 @@ export interface ResultInsight {
 }
 
 /**
- * Comment and advice for a successful screening, worded from what was actually sent: whether there was an X-ray,
- * where the score sits against the model's own threshold, and the symptoms / smoking / years in the job recorded.
+ * Comment and advice for a successful screening, worded from what was actually sent: whether there was an X-ray and
+ * the symptoms / smoking / years in the job recorded. There is no threshold: no "at risk" wording.
  */
 export function resultInsight(prediction: Prediction): ResultInsight | null {
   if (prediction.status !== "SUCCESS") return null;
-  const atRisk = !!prediction.ketLuanCuoi;
   const withImage = !!prediction.coAnh;
-  const { symptoms, smoking, yearsInJob } = recordedFactors(prediction);
+  const chance = formatChance(prediction.xacSuat ?? 0);
+  const { symptoms, smoking } = recordedFactors(prediction);
 
-  const facts: string[] = [];
-  if (yearsInJob !== null) facts.push(`tuổi nghề ${numberFormat.format(yearsInJob)} năm`);
-  if (symptoms.length) facts.push(`có ${joinVi(symptoms)}`);
-  if (smoking) facts.push("đang hút thuốc");
-  const factText = facts.length ? ` Thông tin ghi nhận: ${joinVi(facts)}.` : "";
+  const comment = withImage
+    ? `Khả năng mắc bụi phổi silic ước tính từ phim X-quang và thông tin lâm sàng là ${chance}.`
+    : `Khả năng mắc bụi phổi silic ước tính là ${chance}. Kết quả này chỉ dựa trên thông tin lâm sàng nên chưa phản ánh tình trạng phim phổi.`;
 
-  let comment: string;
-  if (withImage) {
-    const score = formatChance(prediction.pGhep ?? 0);
-    const threshold = formatChance(prediction.nguongGhep ?? 0);
-    comment = atRisk
-      ? `Điểm nguy cơ từ phim X-quang và thông tin lâm sàng là ${score}, cao hơn ngưỡng sàng lọc ${threshold}. Phim có đặc điểm mà mô hình thường gặp ở người mắc bụi phổi silic; cần bác sĩ chuyên khoa đọc phim để xác nhận.${factText}`
-      : `Điểm nguy cơ từ phim X-quang và thông tin lâm sàng là ${score}, thấp hơn ngưỡng sàng lọc ${threshold}. Mô hình chưa thấy đặc điểm gợi ý bụi phổi silic trên phim ở lần khám này.${factText}`;
-  } else {
-    comment = atRisk
-      ? `Thông tin lâm sàng của bạn có nhiều điểm tương đồng với nhóm người cần chụp phim X-quang để kiểm tra bụi phổi silic. Kết quả này chưa dựa trên phim nên chưa đủ để kết luận có tổn thương phổi.${factText}`
-      : `Thông tin lâm sàng hiện chưa có dấu hiệu gợi ý cần chụp phim ngay. Kết quả này chưa dựa trên phim X-quang nên không loại trừ được tổn thương phổi giai đoạn sớm.${factText}`;
-  }
-
-  const advice: string[] = [];
-  if (atRisk && withImage)
-    advice.push(
-      "Đặt lịch khám chuyên khoa hô hấp hoặc bệnh nghề nghiệp trong 2–4 tuần tới, mang theo phim X-quang và kết quả này.",
-      "Đề nghị bác sĩ đọc phim theo tiêu chuẩn ILO và đo chức năng hô hấp (hô hấp ký) để đánh giá mức độ.",
-    );
-  else if (atRisk)
-    advice.push(
-      "Chụp X-quang ngực thẳng tại cơ sở y tế trong 2–4 tuần tới, rồi thực hiện chẩn đoán mới có kèm phim để có kết quả đầy đủ.",
-      "Mang kết quả này khi khám chuyên khoa hô hấp hoặc bệnh nghề nghiệp để bác sĩ chỉ định thêm xét nghiệm nếu cần.",
-    );
-  else if (withImage)
-    advice.push(
-      "Tiếp tục khám sức khỏe nghề nghiệp định kỳ (thường 6–12 tháng một lần với người làm việc trong môi trường bụi), có chụp X-quang ngực.",
-    );
-  else
-    advice.push(
-      "Khi có điều kiện, chụp X-quang ngực thẳng và thực hiện chẩn đoán mới có kèm phim để kết quả chính xác hơn.",
-      "Tiếp tục khám sức khỏe nghề nghiệp định kỳ theo lịch của nơi làm việc.",
-    );
-  if (!atRisk && symptoms.length)
+  const advice = [
+    withImage
+      ? "Mang kết quả này và phim X-quang khi khám chuyên khoa hô hấp hoặc bệnh nghề nghiệp để bác sĩ đọc phim."
+      : "Khi có điều kiện, chụp X-quang ngực thẳng và thực hiện chẩn đoán mới có kèm phim.",
+  ];
+  if (symptoms.length)
     advice.push(
       `Bạn có ghi nhận ${joinVi(symptoms)}: nên khám hô hấp để tìm nguyên nhân, không cần chờ tới lịch khám định kỳ.`,
     );
   advice.push(
+    "Khám sức khỏe nghề nghiệp định kỳ (thường 6–12 tháng/lần với người làm việc trong môi trường bụi), có chụp X-quang ngực.",
     "Trong môi trường có bụi: đeo khẩu trang lọc bụi đạt chuẩn N95/P2 vừa khít mặt suốt ca làm việc; ưu tiên cắt, mài ướt và hút bụi tại chỗ.",
   );
   if (smoking)
@@ -168,21 +200,19 @@ export function resultInsight(prediction: Prediction): ResultInsight | null {
       "Ngừng hút thuốc lá: thuốc lá cộng thêm bụi silic làm phổi tổn thương nặng và nhanh hơn.",
     );
   advice.push(
-    atRisk
-      ? "Đi khám ngay nếu khó thở tăng nhanh, ho ra máu, sốt hoặc sụt cân kéo dài không rõ lý do."
-      : "Đi khám sớm nếu ho kéo dài trên 3 tuần, khó thở khi gắng sức hoặc đau ngực.",
+    "Đi khám ngay nếu khó thở tăng nhanh, ho ra máu, sốt hoặc sụt cân kéo dài không rõ lý do.",
   );
   return { comment, advice };
 }
 
 /**
- * Short version for the dashboard card, sized so the card always fits the first screen: two sentences and two
- * concrete actions (about 230 + 2 × 110 characters at most). The full comment and advice stay on the result page.
+ * Short version for the dashboard card: one or two sentences and two concrete actions. The full comment and advice
+ * stay on the result page. No threshold, no "at risk" wording.
  */
 export function resultBrief(prediction: Prediction): ResultInsight | null {
   if (prediction.status !== "SUCCESS") return null;
-  const atRisk = !!prediction.ketLuanCuoi;
   const withImage = !!prediction.coAnh;
+  const chance = formatChance(prediction.xacSuat ?? 0);
   const { symptoms, smoking } = recordedFactors(prediction);
   const protect = smoking
     ? "Ngừng hút thuốc lá và đeo khẩu trang lọc bụi N95/P2 suốt ca làm việc."
@@ -190,39 +220,17 @@ export function resultBrief(prediction: Prediction): ResultInsight | null {
   const symptomCheck = symptoms.length
     ? `Khám hô hấp sớm vì đang có ${joinVi(symptoms.slice(0, 2))}, không chờ lịch định kỳ.`
     : null;
-
-  if (withImage) {
-    const score = formatChance(prediction.pGhep ?? 0);
-    const threshold = formatChance(prediction.nguongGhep ?? 0);
-    return atRisk
-      ? {
-          comment: `Điểm nguy cơ ${score} cao hơn ngưỡng sàng lọc ${threshold}: phim và thông tin lâm sàng có đặc điểm gợi ý bụi phổi silic. Cần bác sĩ chuyên khoa đọc phim và đo chức năng hô hấp để xác nhận.`,
-          advice: [
-            "Khám chuyên khoa hô hấp hoặc bệnh nghề nghiệp trong 2–4 tuần, mang theo phim và kết quả này.",
-            protect,
-          ],
-        }
-      : {
-          comment: `Điểm nguy cơ ${score} thấp hơn ngưỡng sàng lọc ${threshold}: chưa ghi nhận đặc điểm gợi ý bụi phổi silic trên phim lần này. Bệnh có thể xuất hiện muộn nên vẫn cần theo dõi định kỳ.`,
-          advice: [
-            symptomCheck ??
-              "Khám sức khỏe nghề nghiệp định kỳ 6–12 tháng/lần, kèm chụp X-quang ngực.",
-            protect,
-          ],
-        };
-  }
-  return atRisk
+  return withImage
     ? {
-        comment:
-          "Thông tin lâm sàng có nhiều điểm tương đồng với nhóm người cần kiểm tra bụi phổi silic. Kết quả chưa dựa trên phim nên chưa đủ để kết luận có tổn thương phổi.",
+        comment: `Khả năng mắc bụi phổi silic ước tính từ phim X-quang và thông tin lâm sàng là ${chance}.`,
         advice: [
-          "Chụp X-quang ngực thẳng trong 2–4 tuần rồi thực hiện chẩn đoán mới kèm phim.",
+          symptomCheck ??
+            "Mang kết quả và phim X-quang khi khám chuyên khoa hô hấp hoặc bệnh nghề nghiệp.",
           protect,
         ],
       }
     : {
-        comment:
-          "Thông tin lâm sàng hiện chưa gợi ý nguy cơ cần chụp phim ngay. Kết quả chưa dựa trên phim X-quang nên chưa loại trừ được tổn thương phổi giai đoạn sớm.",
+        comment: `Khả năng mắc bụi phổi silic ước tính là ${chance}, chỉ dựa trên thông tin lâm sàng nên chưa phản ánh tình trạng phim phổi.`,
         advice: [
           symptomCheck ?? "Bổ sung phim X-quang ngực thẳng ở lần khám tới để kết quả đầy đủ hơn.",
           protect,

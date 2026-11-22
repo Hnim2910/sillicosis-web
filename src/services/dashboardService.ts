@@ -16,7 +16,7 @@ export const dashboardService = {
             predictionService.listAll(),
           ])
         : [1, await predictionService.listMine()];
-    const counts: Record<PredictionOutcome, number> = { Co: 0, Khong: 0, FAILED: 0 };
+    const counts: Record<PredictionOutcome, number> = { SUCCESS: 0, FAILED: 0 };
     for (const prediction of predictions) counts[predictionOutcome(prediction)] += 1;
     return { patients, predictions, counts, loadedAt: Date.now() };
   },

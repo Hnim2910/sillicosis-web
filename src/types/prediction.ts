@@ -1,6 +1,6 @@
 export type PredictionStatus = "SUCCESS" | "FAILED";
 
-/** Clinical input of the New Way model: column → number or unaccented code / free text. */
+/** Clinical input of the PG model: column → number or unaccented code / free text. `tinh` is required. */
 export type LamSang = Record<string, string | number>;
 
 export interface PredictionImage {
@@ -23,16 +23,17 @@ export interface Prediction {
   image: PredictionImage | null;
   status: PredictionStatus;
   errorCode: string | null;
-  /** New Way scores; null when failed. The image ones are null without an image. */
-  pLamSang: number | null;
-  nguongLamSang: number | null;
-  baoNguyCoLamSang: boolean | null;
+  /** PG result; all null when FAILED. Calibrated probability of ketqua = 1 (0–1). There is no threshold and no
+   *  positive/negative conclusion: the PG threshold is not approved yet. */
+  xacSuat: number | null;
+  /** Probability from each fold model; their spread shows how much the result varies. */
+  xacSuatTheoFold: number[] | null;
   coAnh: boolean | null;
-  pAnh: number | null;
-  pGhep: number | null;
-  nguongGhep: number | null;
-  baoNguyCoGhep: boolean | null;
-  ketLuanCuoi: boolean | null;
+  /** Attention over the 6 lung zones RU RM RL LU LM LL (sums to 1). Reference only, not a lesion map; null
+   *  without an image. */
+  chuYVung: Record<string, number> | null;
+  /** Model warnings in Vietnamese, to show as is; may be empty. */
+  canhBao: string[] | null;
   modelName: string | null;
   modelVersion: string | null;
   createdAt: string;
@@ -48,5 +49,5 @@ export interface PredictionInput {
   image: File | null;
 }
 
-/** Outcome as shown in lists and the dashboard. */
-export type PredictionOutcome = "Co" | "Khong" | "FAILED";
+/** Outcome as shown in lists and the dashboard. Only whether the model answered: PG gives no conclusion. */
+export type PredictionOutcome = "SUCCESS" | "FAILED";

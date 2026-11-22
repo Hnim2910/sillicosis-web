@@ -1,8 +1,13 @@
-import { CLINICAL_FIELDS, CLINICAL_MAX_TEXT } from "@/constants/clinicalFields";
+import {
+  CLINICAL_FIELD_BY_KEY,
+  CLINICAL_FIELDS,
+  CLINICAL_MAX_TEXT,
+  COPIED_FIELDS,
+} from "@/constants/clinicalFields";
 import type { ClinicalField } from "@/constants/clinicalFields";
 import type { LamSang } from "@/types/prediction";
 
-// Form state of the New Way clinical fields. Every value is a string; "" means "not recorded".
+// Form state of the clinical fields. Every value is a string; "" means "not recorded".
 
 export type ClinicalDraft = Record<string, string>;
 
@@ -57,11 +62,12 @@ export function setClinicalValue(draft: ClinicalDraft, key: string, value: strin
   return next;
 }
 
-/** Field key → message; empty when the draft can be sent. No field is required. */
+/** Field key → message; empty when the draft can be sent. Only `required` fields (the province) must be filled. */
 export function validateClinicalDraft(draft: ClinicalDraft): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const field of CLINICAL_FIELDS) {
     const value = (draft[field.key] ?? "").trim();
+    if (!value && field.required) errors[field.key] = `Vui lòng chọn ${field.label.toLowerCase()}.`;
     if (!value || !isVisible(field, draft)) continue;
     if (field.kind === "so") {
       const number = parseClinicalNumber(value);
@@ -76,6 +82,22 @@ export function validateClinicalDraft(draft: ClinicalDraft): Record<string, stri
   return errors;
 }
 
+/**
+ * The errors to show: an empty required field stays quiet (only its * mark) until the user tries to go on
+ * (`revealAll`) or has changed that field (`touched`). Other errors are kept. Blocking still uses all errors.
+ */
+export function shownClinicalErrors(
+  errors: Record<string, string>,
+  draft: ClinicalDraft,
+  revealAll: boolean,
+  touched: ReadonlySet<string>,
+): Record<string, string> {
+  if (revealAll) return errors;
+  const quiet = (key: string) =>
+    !!CLINICAL_FIELD_BY_KEY[key]?.required && !(draft[key] ?? "").trim() && !touched.has(key);
+  return Object.fromEntries(Object.entries(errors).filter(([key]) => !quiet(key)));
+}
+
 /** Only recorded, visible values; numbers as numbers, choices as their unaccented code. */
 export function toLamSang(draft: ClinicalDraft): LamSang {
   const out: LamSang = {};
@@ -84,19 +106,36 @@ export function toLamSang(draft: ClinicalDraft): LamSang {
     if (!value || !isVisible(field, draft)) continue;
     out[field.key] = field.kind === "so" ? (parseClinicalNumber(value) ?? value) : value;
   }
+  for (const [target, source] of Object.entries(COPIED_FIELDS))
+    if (out[source] !== undefined) out[target] = out[source];
   return out;
 }
 
+/** Whether anything besides the province was recorded (the backend's EMPTY_SUBMISSION rule ignores `tinh`). */
 export function hasClinicalValue(draft: ClinicalDraft) {
-  return Object.keys(toLamSang(draft)).length > 0;
+  return Object.keys(toLamSang(draft)).some((key) => key !== "tinh");
 }
 
-/** Server errors arrive as `lamSang.<column>`; this maps them back to the form keys. */
+/** Key of server errors that no form field can show (see clinicalServerErrors). */
+export const CLINICAL_OTHER_ERRORS = "lamSang";
+
+/** Server errors arrive as `lamSang.<column>`; this maps them back to the form keys (`lamSang.tinh` goes to the
+ *  province field). Errors for columns the form has no field for (e.g. a column the model no longer takes) and
+ *  the whole-object error `lamSang` are joined under CLINICAL_OTHER_ERRORS, each with its column name, so they
+ *  are never lost. Messages never contain the entered value. */
 export function clinicalServerErrors(fieldErrors: Record<string, string>): Record<string, string> {
   const prefix = "lamSang.";
-  return Object.fromEntries(
-    Object.entries(fieldErrors)
-      .filter(([key]) => key.startsWith(prefix))
-      .map(([key, message]) => [key.slice(prefix.length), message]),
-  );
+  const known = new Set(CLINICAL_FIELDS.map((field) => field.key));
+  const out: Record<string, string> = {};
+  const other: string[] = [];
+  for (const [key, message] of Object.entries(fieldErrors)) {
+    if (key === CLINICAL_OTHER_ERRORS) other.push(message);
+    else if (key.startsWith(prefix)) {
+      const column = key.slice(prefix.length);
+      if (known.has(column)) out[column] = message;
+      else other.push(`${column}: ${message}`);
+    }
+  }
+  if (other.length) out[CLINICAL_OTHER_ERRORS] = other.join(" ");
+  return out;
 }

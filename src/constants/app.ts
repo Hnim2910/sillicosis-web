@@ -6,20 +6,20 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: "Quản trị viên",
 };
 export const GENDER_LABELS = { male: "Nam", female: "Nữ", other: "Khác" };
-/** The only three result labels, for screenings with and without an X-ray (team decision). Never
- *  "dương tính"/"âm tính": this is screening only. */
+/** Whether the screening has a result. PG gives no conclusion, so there is no "at risk" / "low risk" label. */
 export const OUTCOME_LABELS: Record<PredictionOutcome, string> = {
-  Co: "Có nguy cơ",
-  Khong: "Nguy cơ thấp",
+  SUCCESS: "Đã có kết quả",
   FAILED: "Bị lỗi",
 };
 export const OUTCOME_TONES: Record<PredictionOutcome, "warning" | "success" | "danger"> = {
-  Co: "warning",
-  Khong: "success",
+  SUCCESS: "success",
   FAILED: "danger",
 };
-/** The percentage is shown only for screenings with an X-ray (fused score p_ghep). */
-export const CHANCE_LABEL = "Điểm nguy cơ (ảnh X-quang + lâm sàng)";
+/** Name of the headline number, with or without an X-ray. */
+export const CHANCE_LABEL = "Khả năng mắc bệnh";
+/** Written by the web on every result (the backend's disclaimer is not shown). */
+export const RESULT_DISCLAIMER =
+  "Kết quả chỉ mang tính chất tham khảo, không thay thế chẩn đoán của bác sĩ.";
 /** Shown on every clinical-only result. */
 export const NO_IMAGE_NOTE =
   "Kết quả chỉ dựa trên thông tin lâm sàng. Nên bổ sung phim X-quang ngực thẳng để kết quả chính xác và đầy đủ hơn.";
@@ -33,16 +33,16 @@ export const PREDICTION_ERRORS: Record<string, string> = {
   PREDICT_BAD_RESPONSE: "Dịch vụ phân tích trả về kết quả không hợp lệ. Vui lòng thử lại.",
   PREDICT_IMAGE_UNREADABLE: "Không đọc được ảnh đã lưu. Hãy tải lên ảnh khác.",
   PREDICT_INVALID_INPUT:
-    "Thông tin lâm sàng có giá trị mô hình không nhận. Hãy kiểm tra lại các ô đã nhập.",
+    "Thông tin lâm sàng có giá trị hệ thống không nhận. Hãy kiểm tra lại các ô đã nhập.",
 };
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const RESULT_NOTICE =
   "Kết quả thử nghiệm, chỉ mang tính sàng lọc tham khảo; cần khám bác sĩ chuyên khoa để được chẩn đoán.";
-/** Limits of the New Way model, shown next to every result and in the PDF report.
+/** What the result is based on, shown on the confirmation step of "Chẩn đoán mới".
  *  No comparison with the training data or an average is shown anywhere (user's decision). */
 export const MODEL_LIMITATIONS = [
   "Đây là công cụ hỗ trợ sàng lọc; kết quả không thay thế chẩn đoán và đánh giá của bác sĩ.",
-  "Khi có phim X-quang ngực thẳng, kết luận chủ yếu dựa vào ảnh.",
-  "Khi chỉ có thông tin lâm sàng, kết quả mang tính gợi ý có nên chụp phim hay không, chưa phải nghi bệnh.",
+  "Khi có phim X-quang ngực thẳng, kết quả được ước tính từ cả phim và thông tin lâm sàng.",
+  "Khi chưa có phim, kết quả chỉ dựa trên thông tin lâm sàng nên chưa phản ánh tình trạng phổi; nên bổ sung phim X-quang ngực.",
 ];
 export const MODEL_SCOPE_NOTICE = MODEL_LIMITATIONS.join(" ");

@@ -44,21 +44,24 @@ sheet.columns = [
   { width: 40 },
 ];
 
-sheet.mergeCells("A1:F1");
-sheet.getCell("A1").value = "SilicoCare — Mẫu thông tin lâm sàng cho một lần khám";
-sheet.getCell("A1").font = { bold: true, size: 15, color: { argb: TEAL } };
+sheet.mergeCells("B1:F1");
+sheet.getCell("B1").value = "SilicoCare — Mẫu thông tin lâm sàng cho một lần khám";
+sheet.getCell("B1").font = { bold: true, size: 15, color: { argb: TEAL } };
 sheet.getRow(1).height = 28;
 
-sheet.mergeCells("A2:F2");
-sheet.getCell("A2").value =
-  "Chỉ điền cột “Giá trị” (ô nền vàng). Ô để trống = chưa ghi nhận. Không đổi tên sheet, không sửa cột Mã trường, không thêm hoặc xoá dòng.";
-sheet.getCell("A2").font = { italic: true, color: { argb: "FF44525C" } };
-sheet.getCell("A2").alignment = { wrapText: true, vertical: "middle" };
+sheet.mergeCells("B2:F2");
+sheet.getCell("B2").value =
+  "Chỉ điền cột “Giá trị” (ô nền vàng). Ô để trống = chưa ghi nhận. Không đổi tên sheet, không thêm hoặc xoá dòng.";
+sheet.getCell("B2").font = { italic: true, color: { argb: "FF44525C" } };
+sheet.getCell("B2").alignment = { wrapText: true, vertical: "middle" };
 sheet.getRow(2).height = 32;
 
 sheet.getCell("A3").value = TEMPLATE_MARKER_LABEL;
 sheet.getCell("B3").value = TEMPLATE_MARKER;
 sheet.getRow(3).font = { size: 9, color: { argb: "FF5F6C77" } };
+// The marker row and the key column are read by the import but never shown to the person filling in.
+sheet.getRow(3).hidden = true;
+sheet.getColumn(1).hidden = true;
 
 const header = sheet.getRow(5);
 header.values = [...TEMPLATE_COLUMNS];
@@ -74,8 +77,9 @@ let listColumn = 1;
 let rowNumber = 6;
 for (const group of CLINICAL_GROUPS) {
   const section = TIEU_SU_GROUPS.includes(group.title) ? "Tiểu sử" : "Lần khám này";
-  sheet.mergeCells(rowNumber, 1, rowNumber, 6);
-  const title = sheet.getCell(rowNumber, 1);
+  // Title in B (A is hidden), so the import sees no key on this row.
+  sheet.mergeCells(rowNumber, 2, rowNumber, 6);
+  const title = sheet.getCell(rowNumber, 2);
   title.value = `${section} · ${group.title}`;
   title.font = { bold: true, color: { argb: "FF0B4F4A" } };
   title.fill = { type: "pattern", pattern: "solid", fgColor: { argb: TEAL_SOFT } };
@@ -163,12 +167,12 @@ guide.columns = [{ width: 110 }];
   "HƯỚNG DẪN ĐIỀN MẪU THÔNG TIN LÂM SÀNG",
   "",
   "1. Mỗi file dùng cho MỘT lần khám. Điền ở sheet “Thông tin lâm sàng”, cột “Giá trị” (ô nền vàng).",
-  "2. Không bắt buộc ô nào. Ô để trống được xem là chưa ghi nhận.",
+  "2. Bắt buộc điền “Tỉnh nơi làm việc”. Các ô khác có thể để trống: ô trống được xem là chưa ghi nhận.",
   "3. Ô có danh sách: bấm vào ô và chọn giá trị. Ô số: chỉ nhập số, có thể dùng dấu phẩy thập phân (ví dụ 3,5).",
   "4. Câu hỏi có dấu ↳ chỉ cần điền khi câu hỏi chính phía trên có câu trả lời tương ứng (thường là “Có”).",
   "5. Nhóm “Tiểu sử” được điền sẵn từ hồ sơ trên hệ thống; giá trị trong file sẽ thay thế cho lần chẩn đoán này.",
   "6. Năm sinh luôn lấy theo ngày sinh trong hồ sơ nếu hồ sơ đã có ngày sinh.",
-  "7. Không đổi tên sheet, không sửa cột “Mã trường”, không thêm hoặc xoá dòng: hệ thống chỉ nhận file đúng mẫu.",
+  "7. Không đổi tên sheet, không thêm hoặc xoá dòng: hệ thống chỉ nhận file đúng mẫu.",
   "8. File chỉ được đọc trên máy của bạn để điền form; nội dung file không được tải lên máy chủ.",
 ].forEach((text, index) => {
   const cell = guide.getCell(index + 1, 1);

@@ -4,14 +4,13 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
-  ImageOff,
   Lightbulb,
   MessageSquareText,
   RefreshCw,
   ScanLine,
 } from "lucide-react";
 import type { Prediction } from "@/types/prediction";
-import { NO_IMAGE_NOTE, OUTCOME_LABELS } from "@/constants/app";
+import { OUTCOME_LABELS } from "@/constants/app";
 import { predictionOutcome, predictionService } from "@/services/predictionService";
 import { errorMessage, formatDate } from "@/utils/format";
 import { formatChance, predictionErrorText, resultBrief } from "@/utils/predictionDisplay";
@@ -19,31 +18,7 @@ import { Card } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
 import { Alert } from "@/components/common/Feedback";
 
-function Score({
-  label,
-  value,
-  threshold,
-}: {
-  label: string;
-  value: number | null;
-  threshold?: number | null;
-}) {
-  if (value === null || value === undefined) return null;
-  const above = threshold !== null && threshold !== undefined ? value >= threshold : null;
-  return (
-    <div className="score-tile">
-      <span>{label}</span>
-      <strong>{formatChance(value)}</strong>
-      {above !== null && (
-        <small className={above ? "score-above" : "score-below"}>
-          {above ? "Trên" : "Dưới"} ngưỡng {formatChance(threshold!)}
-        </small>
-      )}
-    </div>
-  );
-}
-
-/** "Kết quả chẩn đoán gần nhất": label (and % with an X-ray), the scores, one-line comment and two actions. */
+/** "Kết quả chẩn đoán gần nhất": the estimated chance as on the result page, a short comment and two actions. */
 export function LatestResultCard({
   prediction,
   onChange,
@@ -101,40 +76,31 @@ export function LatestResultCard({
         </Link>
       </div>
 
-      <div className={`latest-band latest-band--${outcome}`}>
-        <div>
-          <span className="latest-band__label">{OUTCOME_LABELS[outcome]}</span>
-          {outcome === "FAILED" && <p>{predictionErrorText(prediction)}</p>}
-        </div>
-        {outcome !== "FAILED" && withImage && (
-          <strong className="latest-band__chance">{formatChance(prediction.pGhep ?? 0)}</strong>
-        )}
-        {outcome === "FAILED" && (
+      {outcome === "FAILED" ? (
+        <div className="latest-band latest-band--FAILED">
+          <div>
+            <span className="latest-band__label">{OUTCOME_LABELS.FAILED}</span>
+            <p>{predictionErrorText(prediction)}</p>
+          </div>
           <Button variant="secondary" busy={retrying} onClick={retry}>
             <RefreshCw size={16} />
             Thử lại
           </Button>
-        )}
-      </div>
-      {error && <Alert>{error}</Alert>}
-
-      {outcome !== "FAILED" &&
-        (withImage ? (
-          <div className="score-grid">
-            <Score label="Điểm ảnh X-quang" value={prediction.pAnh} />
-            <Score
-              label="Điểm lâm sàng"
-              value={prediction.pLamSang}
-              threshold={prediction.nguongLamSang}
-            />
-            <Score label="Điểm ghép" value={prediction.pGhep} threshold={prediction.nguongGhep} />
+        </div>
+      ) : (
+        <div className="latest-band latest-band--neutral">
+          <div>
+            <span className="latest-band__label">Khả năng mắc bụi phổi silic</span>
+            <p>
+              {withImage
+                ? "Ước tính từ phim X-quang và thông tin lâm sàng của bạn"
+                : "Ước tính chỉ từ thông tin lâm sàng: nên bổ sung phim X-quang"}
+            </p>
           </div>
-        ) : (
-          <p className="latest-no-image">
-            <ImageOff size={16} />
-            {NO_IMAGE_NOTE}
-          </p>
-        ))}
+          <strong className="latest-band__chance">{formatChance(prediction.xacSuat ?? 0)}</strong>
+        </div>
+      )}
+      {error && <Alert>{error}</Alert>}
 
       {brief && (
         <div className="latest-insight">

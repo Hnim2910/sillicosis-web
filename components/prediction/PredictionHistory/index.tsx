@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ScanLine } from "lucide-react";
 import type { Prediction } from "@/types/prediction";
 import { predictionOutcome, predictionService } from "@/services/predictionService";
+import { filmKey } from "@/utils/predictionDisplay";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/contexts/AuthContext";
 import { errorMessage, formatDate, searchText } from "@/utils/format";
@@ -34,7 +35,8 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
   );
   const { data, loading, error, reload } = useAsync(loader);
   const [query, setQuery] = useState("");
-  const [label, setLabel] = useState("");
+  const [status, setStatus] = useState("");
+  const [film, setFilm] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -48,7 +50,8 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
         searchText(`${prediction.user?.fullName ?? ""} ${prediction.user?.code ?? ""}`).includes(
           searchText(query),
         )) &&
-      (!label || predictionOutcome(prediction) === label) &&
+      (!status || predictionOutcome(prediction) === status) &&
+      (!film || filmKey(prediction) === film) &&
       (!from || prediction.examDate >= from) &&
       (!to || prediction.examDate <= to),
   );
@@ -80,16 +83,19 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
       <HistoryFilters
         showSearch={admin}
         query={query}
-        label={label}
+        status={status}
+        film={film}
         from={from}
         to={to}
         onQuery={resetPage(setQuery)}
-        onLabel={resetPage(setLabel)}
+        onStatus={resetPage(setStatus)}
+        onFilm={resetPage(setFilm)}
         onFrom={resetPage(setFrom)}
         onTo={resetPage(setTo)}
         onClear={() => {
           setQuery("");
-          setLabel("");
+          setStatus("");
+          setFilm("");
           setFrom("");
           setTo("");
           setPage(1);

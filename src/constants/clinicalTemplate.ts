@@ -6,7 +6,7 @@ export const TEMPLATE_FILE_NAME = "mau-thong-tin-lam-sang.xlsx";
 export const TEMPLATE_SHEET = "Thông tin lâm sàng";
 export const TEMPLATE_MARKER_LABEL = "Mã mẫu";
 /** Bump when the layout or the field list changes, so files filled in from an older template are refused. */
-export const TEMPLATE_MARKER = "SILICOCARE-LAM-SANG-V1";
+export const TEMPLATE_MARKER = "SILICOCARE-LAM-SANG-V3";
 export const TEMPLATE_COLUMNS = [
   "Mã trường",
   "Nhóm",

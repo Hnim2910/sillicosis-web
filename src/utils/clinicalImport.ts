@@ -74,7 +74,7 @@ export function readTemplateRows(rows: Cell[][]): Record<string, Cell> {
   for (const row of rows.slice(headerAt + 1)) {
     const key = text(row[KEY_COLUMN]);
     if (!key) continue;
-    // Group title rows: one merged cell across the row, no group name in column B.
+    // Group title rows have no key (the title is in column B); older layouts put it in A, alone on the row.
     if (!CLINICAL_FIELD_BY_KEY[key]) {
       if (row.slice(1).every((cell) => isBlank(cell))) continue;
       throw new ClinicalImportError(NOT_TEMPLATE);

@@ -1,15 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronDown, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ChevronDown, Info, ShieldCheck } from "lucide-react";
 import { RESULT_GUIDE_NOTE, RESULT_GUIDES } from "@/constants/resultGuide";
 
 /**
- * "Hiểu về kết quả": what each result label means, who it usually concerns and what to do. The two cards share
+ * "Hiểu về kết quả": how to read the percentage, and how to prevent silicosis. The two cards share
  * their rows (CSS subgrid), so matching sections always have the same height, and they open and close together.
  */
 export function ResultGuide() {
   const sectionTitles = RESULT_GUIDES[0].sections.map((section) => section.title);
-  // Opened from "Xem chi tiết" on a result page (/dashboard#result-guide-Co): every section open.
+  // Opened from "Xem chi tiết" on a result page (/dashboard#result-guide-meaning): every section open.
   const fromLink = () =>
     typeof window !== "undefined" && window.location.hash.startsWith("#result-guide");
   const [open, setOpen] = useState<boolean[]>(() =>
@@ -33,12 +33,12 @@ export function ResultGuide() {
         style={{ gridTemplateRows: `repeat(${sectionTitles.length + 1}, auto)` }}
       >
         {RESULT_GUIDES.map((guide) => {
-          const Icon = guide.outcome === "Co" ? TriangleAlert : ShieldCheck;
+          const Icon = guide.key === "meaning" ? Info : ShieldCheck;
           return (
             <article
-              key={guide.outcome}
-              id={`result-guide-${guide.outcome}`}
-              className={`guide-card guide-card--${guide.outcome}`}
+              key={guide.key}
+              id={`result-guide-${guide.key}`}
+              className={`guide-card guide-card--${guide.key}`}
               style={{ gridRow: `span ${sectionTitles.length + 1}` }}
             >
               <header>
@@ -51,7 +51,7 @@ export function ResultGuide() {
                 </div>
               </header>
               {guide.sections.map((section, index) => {
-                const id = `guide-${guide.outcome}-${index}`;
+                const id = `guide-${guide.key}-${index}`;
                 return (
                   <div key={section.title} className="guide-section">
                     <button

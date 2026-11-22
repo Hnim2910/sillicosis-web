@@ -4,8 +4,9 @@ import type { ClinicalDraft } from "@/utils/clinicalForm";
 import { ClinicalSection } from "@/components/prediction/ClinicalSection";
 
 /**
- * The whole clinical form: one full-width section per group, tiểu sử first (pre-filled from the profile), then the
- * values measured at this visit. Every field is optional.
+ * The whole clinical form: one full-width section per group. Tiểu sử first (pre-filled from the profile; its first
+ * field, the province, is the only
+ * required one and is not pre-filled yet), then the values measured at this visit; the doctor's lung exam is a collapsed group at the end (shown to every role for now: filter DOCTOR_GROUP out of the list to restrict it).
  */
 export function ClinicalFields({
   value,

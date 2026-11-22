@@ -1,6 +1,11 @@
 import { CLINICAL_FIELD_BY_KEY, TIEU_SU_KEYS } from "@/constants/clinicalFields";
 import type { ProfileInput, TieuSu, User } from "@/types/user";
-import { isVisible, parseClinicalNumber, toLamSang } from "@/utils/clinicalForm";
+import {
+  isVisible,
+  parseClinicalNumber,
+  toLamSang,
+  validateClinicalDraft,
+} from "@/utils/clinicalForm";
 import type { ClinicalDraft } from "@/utils/clinicalForm";
 import { formatClinicalValue } from "@/utils/predictionDisplay";
 
@@ -35,6 +40,22 @@ export function tieuSuFromDraft(draft: ClinicalDraft): TieuSu {
   return Object.fromEntries(
     TIEU_SU_KEYS.filter((key) => key in values).map((key) => [key, values[key]]),
   );
+}
+
+/** Checks of the profile's tiểu sử: the same as the screening form, but nothing is required (the province is
+ *  required only when screening). */
+export function validateTieuSuDraft(draft: ClinicalDraft): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(validateClinicalDraft(draft)).filter(
+      ([key]) => !(CLINICAL_FIELD_BY_KEY[key]?.required && !(draft[key] ?? "").trim()),
+    ),
+  );
+}
+
+/** Label of the saved province ("-" when none). */
+export function provinceLabel(draft: ClinicalDraft) {
+  const code = (draft.tinh ?? "").trim();
+  return CLINICAL_FIELD_BY_KEY.tinh.options?.find((option) => option.code === code)?.label || "-";
 }
 
 export function hasTieuSu(user: User) {

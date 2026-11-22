@@ -2,18 +2,21 @@
 import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { OUTCOME_LABELS } from "@/constants/app";
+import { FILM_LABELS } from "@/utils/predictionDisplay";
 import { Dropdown } from "@/components/common/Dropdown";
 import { DatePicker } from "@/components/common/DatePicker";
 
-/** Filter bar above the table: risk label, visit date range and (admin lists) a patient search. */
+/** Filter bar above the table: status, with / without X-ray, visit date range and (admin lists) a patient search. */
 export function HistoryFilters({
   showSearch,
   query,
-  label,
+  status,
+  film,
   from,
   to,
   onQuery,
-  onLabel,
+  onStatus,
+  onFilm,
   onFrom,
   onTo,
   onClear,
@@ -21,27 +24,38 @@ export function HistoryFilters({
 }: {
   showSearch: boolean;
   query: string;
-  label: string;
+  status: string;
+  film: string;
   from: string;
   to: string;
   onQuery: (value: string) => void;
-  onLabel: (value: string) => void;
+  onStatus: (value: string) => void;
+  onFilm: (value: string) => void;
   onFrom: (value: string) => void;
   onTo: (value: string) => void;
   onClear: () => void;
   dateError: boolean;
 }) {
   const [text, setText] = useState(query);
-  const active = !!label || !!from || !!to || !!query;
+  const active = !!status || !!film || !!from || !!to || !!query;
   return (
     <div className="filter-bar" role="search">
       <div className="filter-bar__item filter-bar__label">
         <Dropdown
-          ariaLabel="Lọc theo nhãn rủi ro"
-          value={label}
-          placeholder="-- Chọn nhãn rủi ro --"
+          ariaLabel="Lọc theo trạng thái"
+          value={status}
+          placeholder="-- Trạng thái --"
           options={Object.entries(OUTCOME_LABELS).map(([value, text]) => ({ value, label: text }))}
-          onChange={onLabel}
+          onChange={onStatus}
+        />
+      </div>
+      <div className="filter-bar__item filter-bar__label">
+        <Dropdown
+          ariaLabel="Lọc theo phim X-quang"
+          value={film}
+          placeholder="-- Phim X-quang --"
+          options={Object.entries(FILM_LABELS).map(([value, text]) => ({ value, label: text }))}
+          onChange={onFilm}
         />
       </div>
       <div className="filter-bar__range" aria-label="Khoảng ngày khám">

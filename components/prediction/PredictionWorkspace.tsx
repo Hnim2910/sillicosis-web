@@ -20,10 +20,12 @@ import type { User } from "@/types/user";
 import { MODEL_LIMITATIONS, NO_IMAGE_NOTE } from "@/constants/app";
 import { TIEU_SU_KEYS, VISIT_GROUPS } from "@/constants/clinicalFields";
 import {
+  CLINICAL_OTHER_ERRORS,
   clinicalServerErrors,
   emptyClinicalDraft,
   hasClinicalValue,
   toLamSang,
+  shownClinicalErrors,
   validateClinicalDraft,
 } from "@/utils/clinicalForm";
 import type { ClinicalDraft } from "@/utils/clinicalForm";
@@ -70,7 +72,10 @@ function initialDraft(user: User): ClinicalDraft {
 function PredictionForm({ user }: { user: User }) {
   const router = useRouter();
   const toast = useToast();
-  const [step, setStep] = useState(0);
+  const [step, setStepState] = useState(0);
+  // Empty required fields are only flagged once the user moved past the form or changed that field.
+  const [revealRequired, setRevealRequired] = useState(false);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const [examDate, setExamDate] = useState(today);
   const [draft, setDraft] = useState<ClinicalDraft>(() => initialDraft(user));
   const [image, setImage] = useState<LocalImage | null>(null);
@@ -90,7 +95,11 @@ function PredictionForm({ user }: { user: User }) {
   const sent: ClinicalDraft = savedYear ? { ...draft, namsinh: savedYear } : draft;
 
   const localErrors = { ...dateError(examDate, user.birthDate), ...validateClinicalDraft(sent) };
-  const errors = { ...importErrors, ...serverErrors, ...localErrors };
+  const errors = {
+    ...importErrors,
+    ...serverErrors,
+    ...shownClinicalErrors(localErrors, sent, revealRequired, touched),
+  };
   const hasClinical = hasClinicalValue(sent);
   const invalidCount = Object.keys(localErrors).length;
 
@@ -114,7 +123,16 @@ function PredictionForm({ user }: { user: User }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
+  function setStep(next: number) {
+    if (next !== 0) setRevealRequired(true);
+    setStepState(next);
+  }
+
   function changeDraft(next: ClinicalDraft) {
+    const changed = Object.keys(next).filter(
+      (key) => next[key] !== draft[key] && !touched.has(key),
+    );
+    if (changed.length) setTouched(new Set([...touched, ...changed]));
     const unchanged = ([key]: [string, string]) => next[key] === draft[key];
     setImportErrors((current) => Object.fromEntries(Object.entries(current).filter(unchanged)));
     setImportNotes((current) => Object.fromEntries(Object.entries(current).filter(unchanged)));
@@ -234,6 +252,9 @@ function PredictionForm({ user }: { user: User }) {
               </div>
             </div>
           </Card>
+          {serverErrors[CLINICAL_OTHER_ERRORS] && (
+            <Alert>{serverErrors[CLINICAL_OTHER_ERRORS]}</Alert>
+          )}
           <ClinicalFields
             value={sent}
             onChange={changeDraft}
@@ -282,7 +303,8 @@ function PredictionForm({ user }: { user: User }) {
                 <div className="xray-step__notes">
                   <Alert tone="info">
                     Hệ thống chưa tự nhận biết loại ảnh. Ảnh không phải phim X-quang ngực thẳng vẫn
-                    được mô hình chấm điểm và cho kết quả sai, vì vậy hãy kiểm tra kỹ trước khi gửi.
+                    được hệ thống phân tích và cho kết quả sai, vì vậy hãy kiểm tra kỹ trước khi
+                    gửi.
                   </Alert>
                   {image ? (
                     <label className="prediction-checkbox">

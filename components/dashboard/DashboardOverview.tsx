@@ -6,8 +6,7 @@ import { Button } from "@/components/common/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAsync } from "@/hooks/useAsync";
 import { dashboardService } from "@/services/dashboardService";
-import { predictionOutcome } from "@/services/predictionService";
-import type { Prediction, PredictionOutcome } from "@/types/prediction";
+import type { Prediction } from "@/types/prediction";
 import type { User } from "@/types/user";
 import { needsProfileSetup } from "@/utils/tieuSu";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -17,18 +16,13 @@ import { EmptyState, ErrorState } from "@/components/common/Feedback";
 import { HistoryTable } from "@/components/prediction/PredictionHistory/HistoryTable";
 import { StatCards } from "./StatCards";
 import { ResultDistribution } from "./ResultDistribution";
+import { ChanceTrend } from "./ChanceTrend";
 import { QuickActions } from "./QuickActions";
 import { PatientKpis } from "./PatientKpis";
 import { LatestResultCard } from "./LatestResultCard";
 import { RecentPredictions } from "./RecentPredictions";
 import { ResultGuide } from "./ResultGuide";
 import { ProfileSetupDialog, setupPostponed } from "./ProfileSetupDialog";
-
-function countOutcomes(predictions: Prediction[]) {
-  const counts: Record<PredictionOutcome, number> = { Co: 0, Khong: 0, FAILED: 0 };
-  for (const prediction of predictions) counts[predictionOutcome(prediction)] += 1;
-  return counts;
-}
 
 function PatientOverview({ user }: { user: User }) {
   const loader = useCallback(() => dashboardService.getOverview("patient"), []);
@@ -77,7 +71,7 @@ function PatientOverview({ user }: { user: User }) {
             <LatestResultCard prediction={data.predictions[0] ?? null} onChange={replace} />
           </div>
           <div className="overview-row">
-            <ResultDistribution counts={countOutcomes(data.predictions)} />
+            <ChanceTrend predictions={data.predictions} />
             <RecentPredictions predictions={data.predictions} />
           </div>
           <ResultGuide />

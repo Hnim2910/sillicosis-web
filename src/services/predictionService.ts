@@ -5,9 +5,10 @@ import { apiAllPages, apiBlob, apiRequest } from "@/lib/apiClient";
 
 const path = (id: string) => `/api/predictions/${encodeURIComponent(id)}`;
 
+/** SUCCESS or FAILED only: the PG model returns a probability without a threshold, so the web draws no
+ *  "có/không" conclusion. */
 export function predictionOutcome(prediction: Prediction): PredictionOutcome {
-  if (prediction.status === "FAILED") return "FAILED";
-  return prediction.ketLuanCuoi ? "Co" : "Khong";
+  return prediction.status === "FAILED" ? "FAILED" : "SUCCESS";
 }
 
 export const predictionService = {
@@ -22,8 +23,10 @@ export const predictionService = {
   get(id: string) {
     return apiRequest<Prediction>(path(id));
   },
-  /** One multipart request: the data part (JSON) and the X-ray if any. The backend runs the model before
-   *  answering; a model failure still answers 201 with status FAILED. */
+  /** One multipart request: the data part (JSON, lamSang must contain `tinh`) and the X-ray if any. The backend
+   *  runs the PG model before answering; a model failure still answers 201 with status FAILED. Invalid
+   *  lamSang (missing/unknown tinh, unknown or derived column, wrong value) answers 400 VALIDATION_FAILED with
+   *  fieldErrors keyed `lamSang.<column>`; nothing is saved. */
   create(input: PredictionInput) {
     const form = new FormData();
     form.append(

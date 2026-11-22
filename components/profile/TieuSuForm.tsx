@@ -3,11 +3,11 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { Gender, User } from "@/types/user";
 import { GENDER_LABELS } from "@/constants/app";
-import { CLINICAL_GROUP_BY_TITLE } from "@/constants/clinicalFields";
+import { CLINICAL_GROUP_BY_TITLE, PROVINCES } from "@/constants/clinicalFields";
 import { authService } from "@/services/authService";
-import { emptyClinicalDraft, validateClinicalDraft } from "@/utils/clinicalForm";
+import { emptyClinicalDraft } from "@/utils/clinicalForm";
 import type { ClinicalDraft } from "@/utils/clinicalForm";
-import { profileTieuSuDraft, tieuSuFromDraft } from "@/utils/tieuSu";
+import { profileTieuSuDraft, tieuSuFromDraft, validateTieuSuDraft } from "@/utils/tieuSu";
 import { cn, errorMessage, today } from "@/utils/format";
 import { validPastDate } from "@/utils/validation";
 import { Button } from "@/components/common/Button";
@@ -18,7 +18,7 @@ import { Dropdown } from "@/components/common/Dropdown";
 import { ClinicalSection } from "@/components/prediction/ClinicalSection";
 
 /**
- * Gender, birth date and the tiểu sử fields of the screening form, with the same checks as that form, in three
+ * Gender, birth date, province and the tiểu sử fields of the screening form, with the same checks as that form, in three
  * full-width sections. Used by the first sign-in drawer and the profile page; saving overwrites the whole profile
  * (PUT /api/users/me) with the account fields unchanged.
  */
@@ -47,7 +47,7 @@ export function TieuSuForm({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  const errors = validateClinicalDraft(draft);
+  const errors = validateTieuSuDraft(draft);
   const birthError = birthDate && !validPastDate(birthDate) ? "Ngày sinh không hợp lệ." : undefined;
   const invalid = Object.keys(errors).length > 0 || !!birthError;
 
@@ -89,7 +89,7 @@ export function TieuSuForm({
       {error && <Alert>{error}</Alert>}
       {saved && !onSaved && <Alert tone="success">Đã lưu tiểu sử.</Alert>}
       <FormSection title="Thông tin cơ bản">
-        <FieldCell label="Giới tính" htmlFor="ts-gender" span={6}>
+        <FieldCell label="Giới tính" htmlFor="ts-gender" span={4}>
           <Dropdown
             id="ts-gender"
             value={gender}
@@ -104,7 +104,7 @@ export function TieuSuForm({
         <FieldCell
           label="Ngày sinh"
           htmlFor="ts-birth"
-          span={6}
+          span={4}
           error={birthError}
           note="Năm sinh trong form chẩn đoán lấy theo ngày sinh này."
         >
@@ -120,6 +120,15 @@ export function TieuSuForm({
               setBirthDate(next);
               setSaved(false);
             }}
+          />
+        </FieldCell>
+        <FieldCell label="Tỉnh nơi làm việc" htmlFor="ts-province" span={4}>
+          <Dropdown
+            id="ts-province"
+            value={draft.tinh ?? ""}
+            disabled={busy}
+            options={PROVINCES.map((option) => ({ value: option.code, label: option.label }))}
+            onChange={(next) => changeDraft({ ...draft, tinh: next })}
           />
         </FieldCell>
       </FormSection>

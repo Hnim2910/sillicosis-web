@@ -4,7 +4,12 @@ import { expect, test } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { CLINICAL_FIELDS } from "@/constants/clinicalFields";
 import { TEMPLATE_MARKER, TEMPLATE_SHEET } from "@/constants/clinicalTemplate";
-import { setClinicalValue, toLamSang, validateClinicalDraft } from "@/utils/clinicalForm";
+import {
+  emptyClinicalDraft,
+  setClinicalValue,
+  toLamSang,
+  validateClinicalDraft,
+} from "@/utils/clinicalForm";
 import { importClinicalValues, readClinicalFile, readTemplateRows } from "@/utils/clinicalImport";
 
 // Works on the real template (public/templates); fake values only.
@@ -53,7 +58,8 @@ test("values are read tolerantly: accents, case, yes/no spellings, units, decima
         slthuoc: "10",
         theluc: "Loại 2",
         cao: "165cm",
-        fvc: "85,5",
+        fvctt: "3,5",
+        tinh: "thái nguyên",
         khotho: "CÓ",
         mdkhotho: "kho tho khi gang",
       }),
@@ -64,13 +70,15 @@ test("values are read tolerantly: accents, case, yes/no spellings, units, decima
     gioitinh: "Nu",
     namsinh: 1980,
     tuoinghe: 12,
+    A9a: 12,
     ho: "Co",
     tdho: "Ban dem",
     hutthuoc: "Co hut thuoc",
     slthuoc: 10,
     theluc: "2",
     cao: 165,
-    fvc: 85.5,
+    fvctt: 3.5,
+    tinh: "Thai Nguyen",
     khotho: "Co",
     mdkhotho: "Kho tho khi gang suc",
   });
@@ -144,4 +152,12 @@ test("readTemplateRows refuses a sheet without the marker", () => {
   expect(() =>
     readTemplateRows([["Mã trường", "Nhóm", "Thông tin", "Đơn vị", "Giá trị", "Hướng dẫn"]]),
   ).toThrow("không đúng mẫu");
+});
+
+test("A9a / A9b are not asked but sent as copies of tuoinghe / nampx; A12 is not sent", () => {
+  const keys = CLINICAL_FIELDS.map((field) => field.key);
+  for (const hidden of ["A9a", "A9b", "A12"]) expect(keys).not.toContain(hidden);
+  const draft = { ...emptyClinicalDraft(), tuoinghe: "12", nampx: "5,5" };
+  expect(toLamSang(draft)).toEqual({ tuoinghe: 12, nampx: 5.5, A9a: 12, A9b: 5.5 });
+  expect(toLamSang({ ...emptyClinicalDraft(), ho: "Co" })).toEqual({ ho: "Co" });
 });
