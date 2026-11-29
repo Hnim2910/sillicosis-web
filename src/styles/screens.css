@@ -713,6 +713,13 @@
 .score-below {
   color: #14694f;
 }
+.score-tile small.score-note {
+  color: var(--muted);
+  font-weight: 500;
+}
+.score-grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .latest-no-image {
   display: flex;
   align-items: flex-start;
@@ -841,10 +848,10 @@
   background: #fff;
   overflow: hidden;
 }
-.guide-card--meaning {
-  border-top-color: #2a6fa8;
+.guide-card--Co {
+  border-top-color: #a8630b;
 }
-.guide-card--prevent {
+.guide-card--Khong {
   border-top-color: #16806f;
 }
 .guide-card header {
@@ -870,11 +877,11 @@
   display: grid;
   place-items: center;
 }
-.guide-card--meaning .guide-card__icon {
-  background: #e3eef8;
-  color: #1f5a8a;
+.guide-card--Co .guide-card__icon {
+  background: #fdf1dc;
+  color: #7f4e10;
 }
-.guide-card--prevent .guide-card__icon {
+.guide-card--Khong .guide-card__icon {
   background: #e4f5ec;
   color: #14694f;
 }
@@ -1692,17 +1699,21 @@
   color: #066c62 !important;
   font-weight: 700;
 }
-.kpi-trend.up svg {
-  color: #066c62;
+/* "Nguy cơ gần nhất": ^ and its % in the primary green, v and its % in the orange of the "Có nguy cơ" icon. */
+.kpi-trend.up svg,
+.kpi-trend.up strong {
+  color: var(--primary) !important;
 }
-.kpi-trend.down svg {
-  color: #c62828;
+.kpi-trend.down svg,
+.kpi-trend.down strong {
+  color: #7f4e10 !important;
 }
-.kpi-trend.new svg {
-  color: #066c62;
-}
-.kpi-trend__none {
-  color: #56646f;
+/* Every "^" of the KPI cards (new screenings, no previous result yet) and its number: the primary green too. */
+.kpi-trend.new svg,
+.kpi-trend.new strong,
+.kpi-trend svg.kpi-trend__none,
+.kpi-trend svg.kpi-trend__none + strong {
+  color: var(--primary) !important;
 }
 .kpi-detail {
   display: inline-block;
@@ -2565,14 +2576,11 @@
   font-weight: 700;
   color: #065f57;
 }
+/* Never cut: the overview texts are short enough for the card to fit one screen (resultGuide.ts). */
 .overview-columns p {
   font-size: 13.5px;
   line-height: 1.55;
   color: #2f4250;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  overflow: hidden;
 }
 .result-failed {
   display: flex;
@@ -2908,9 +2916,10 @@
   }
 }
 
-/* Result card v3: the top part takes the height of its content, the label overview gets the rest. Text 14px. */
+/* Result card v3: the top part takes the height of its content, the label overview gets the rest. Text 14px.
+   126px = space above the card + 16px under it, so with the 18px gap the next card starts below the screen. */
 .result-card {
-  height: clamp(460px, calc(100dvh - var(--header-height) - 132px), 820px);
+  height: clamp(460px, calc(100dvh - var(--header-height) - 126px), 820px);
 }
 .result-card__top {
   flex: 0 0 auto;
@@ -2961,7 +2970,6 @@
 .overview-columns p {
   font-size: 14px;
   line-height: 1.6;
-  -webkit-line-clamp: 6;
 }
 @media (max-height: 700px) {
   .result-card__left,
@@ -2985,11 +2993,8 @@
   }
 }
 
-/* Windows shorter than about 680px: each overview item keeps 3 lines so the card still fits the screen. */
+/* Windows shorter than about 680px: tighter spacing so the card still fits the screen. */
 @media (max-height: 680px) {
-  .overview-columns p {
-    -webkit-line-clamp: 3;
-  }
   .result-card__overview {
     padding: 10px 22px 12px;
   }
@@ -3018,20 +3023,44 @@
   }
 }
 
-@media (max-height: 645px) {
-  .overview-columns p {
-    -webkit-line-clamp: 2;
-  }
-}
-
-/* Result screen (PG): one neutral band, no label colour; image warnings in yellow; comment and advice below.
-   The card grows with its content (the advice list is never cut). */
-.result-card {
-  height: auto;
+/* Result screen (PG): image warnings in yellow. As in New Way the card keeps the height of one screen (rule above), so
+   "Thông tin bệnh nhân" starts below the first screen; on screens taller than the card's 820px cap the gap under the
+   card grows instead (same as .overview-main on the dashboard). */
+.result-page > .result-card:not(.result-card--failed) {
+  margin-bottom: max(0px, calc(100dvh - var(--header-height) - 126px - 820px));
 }
 .result-card .meaning-list > div {
   display: block;
   -webkit-line-clamp: unset;
+}
+/* Label overview: each text comes in up to three lengths, longest first; PredictionResult shows the longest that fits
+   (by measuring; the columns are a size container, so their height is what the one-screen card leaves). */
+.overview-columns p:not([data-variant="0"]) {
+  display: none;
+}
+.overview-columns[data-variant] p {
+  display: none;
+}
+.overview-columns[data-variant="0"] p[data-variant="0"],
+.overview-columns[data-variant="1"] p[data-variant="1"],
+.overview-columns[data-variant="2"] p[data-variant="2"] {
+  display: block;
+}
+@media (min-width: 961px) {
+  .result-card .overview-columns {
+    container-type: size;
+  }
+}
+/* Short windows (e.g. 1366 x 680, 1280 x 640): slightly smaller text so the three meanings and the overview fit. */
+@media (max-height: 700px) {
+  .result-card .meaning-list > div,
+  .result-card .overview-columns p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+}
+.kpi-trend {
+  white-space: nowrap;
 }
 .latest-band--neutral {
   background: #edf7f8;
@@ -3069,10 +3098,24 @@
   line-height: 1.6;
   color: #2f4250;
 }
+/* "thấp hơn / cao hơn ngưỡng …": small grey chip, primary text below the threshold, orange at or above it. */
 .metric-row dd .metric-note {
-  font-size: 13px;
-  font-weight: 400;
+  display: inline-block;
+  margin-right: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eef1f4;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: 2px;
   color: var(--muted);
+}
+.metric-row dd .metric-note--below {
+  color: var(--primary);
+}
+.metric-row dd .metric-note--above {
+  color: #b45309;
 }
 .recent-failed {
   color: #b04a4a;

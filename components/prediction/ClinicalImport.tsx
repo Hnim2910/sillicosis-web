@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Download, FileUp } from "lucide-react";
+import { Download, FileDown, FileUp } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { useToast } from "@/components/common/Toast";
 import { CLINICAL_FIELD_BY_KEY } from "@/constants/clinicalFields";
@@ -12,24 +12,48 @@ import {
   readClinicalFile,
 } from "@/utils/clinicalImport";
 import type { ClinicalImportResult } from "@/utils/clinicalImport";
+import { downloadFilledTemplate } from "@/utils/clinicalExport";
+import { hasClinicalValue } from "@/utils/clinicalForm";
+import type { ClinicalDraft } from "@/utils/clinicalForm";
 
 const labels = (keys: string[]) =>
   keys.map((key) => CLINICAL_FIELD_BY_KEY[key]?.label ?? key).join(", ");
 
 /**
- * "Nhập từ file" and "Tải file mẫu": the file is read in the browser only (nothing is uploaded) and must be the
+ * "Nhập từ file", "Xuất file" (the template filled with what is in the form, to reuse later) and "Tải file mẫu": the file is read in the browser only (nothing is uploaded) and must be the
  * SilicoCare .xlsx template; anything else is refused with a toast and the form is left untouched.
  */
 export function ClinicalImport({
   onImport,
+  draft,
+  exportName,
   disabled,
 }: {
   onImport: (result: ClinicalImportResult) => void;
+  /** Values currently in the form, for "Xuất file". */
+  draft: ClinicalDraft;
+  exportName: string;
   disabled?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const toast = useToast();
+
+  async function exportFile() {
+    setExporting(true);
+    try {
+      await downloadFilledTemplate(draft, exportName);
+      toast({
+        tone: "success",
+        message: `Đã xuất tệp "${exportName}" theo đúng file mẫu, điền sẵn các thông tin đã nhập.`,
+      });
+    } catch {
+      toast({ tone: "error", message: "Xuất file thất bại. Vui lòng thử lại." });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function choose(file: File | undefined) {
     if (input.current) input.current.value = "";
@@ -83,6 +107,16 @@ export function ClinicalImport({
       >
         <FileUp size={16} />
         Nhập từ file (.xlsx)
+      </Button>
+      <Button
+        variant="secondary"
+        busy={exporting}
+        disabled={disabled || !hasClinicalValue(draft)}
+        title={hasClinicalValue(draft) ? undefined : "Chưa có thông tin nào trong form để xuất"}
+        onClick={exportFile}
+      >
+        <FileDown size={16} />
+        Xuất file (.xlsx)
       </Button>
       <a
         className={`btn btn-secondary${disabled ? " pointer-events-none opacity-60" : ""}`}

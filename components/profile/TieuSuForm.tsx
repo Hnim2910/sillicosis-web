@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import type { Gender, User } from "@/types/user";
 import { GENDER_LABELS } from "@/constants/app";
-import { CLINICAL_GROUP_BY_TITLE, PROVINCES } from "@/constants/clinicalFields";
+import { CLINICAL_GROUP_BY_TITLE } from "@/constants/clinicalFields";
 import { authService } from "@/services/authService";
 import { emptyClinicalDraft } from "@/utils/clinicalForm";
 import type { ClinicalDraft } from "@/utils/clinicalForm";
@@ -120,15 +120,6 @@ export function TieuSuForm({
               setBirthDate(next);
               setSaved(false);
             }}
-          />
-        </FieldCell>
-        <FieldCell label="Tỉnh nơi làm việc" htmlFor="ts-province" span={4}>
-          <Dropdown
-            id="ts-province"
-            value={draft.tinh ?? ""}
-            disabled={busy}
-            options={PROVINCES.map((option) => ({ value: option.code, label: option.label }))}
-            onChange={(next) => changeDraft({ ...draft, tinh: next })}
           />
         </FieldCell>
       </FormSection>

@@ -30,7 +30,13 @@ import {
 } from "@/utils/clinicalForm";
 import type { ClinicalDraft } from "@/utils/clinicalForm";
 import type { ClinicalImportResult } from "@/utils/clinicalImport";
-import { birthYear, profileTieuSuDraft, profileWithTieuSu, tieuSuChanges } from "@/utils/tieuSu";
+import {
+  birthYear,
+  genderCode,
+  profileTieuSuDraft,
+  profileWithTieuSu,
+  tieuSuChanges,
+} from "@/utils/tieuSu";
 import type { TieuSuChange } from "@/utils/tieuSu";
 import { errorMessage, formatDate, today } from "@/utils/format";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -64,9 +70,23 @@ function dateError(value: string, birthDate: string): Errors {
   return {};
 }
 
-/** Profile values first; the birth year is always the saved birth date's year when there is one. */
+/** Profile values first. */
 function initialDraft(user: User): ClinicalDraft {
   return { ...emptyClinicalDraft(), ...profileTieuSuDraft(user) };
+}
+
+/** "Hành chính" is read-only: gender and birth year always come from the profile (the backend does the same). */
+function administrative(user: User) {
+  const values: ClinicalDraft = { gioitinh: genderCode(user), namsinh: birthYear(user) };
+  const locked: Errors = Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      value
+        ? "Lấy theo hồ sơ cá nhân."
+        : "Chưa có trong hồ sơ. Cập nhật trong Hồ sơ cá nhân → Tiểu sử.",
+    ]),
+  );
+  return { values, locked };
 }
 
 function PredictionForm({ user }: { user: User }) {
@@ -90,9 +110,21 @@ function PredictionForm({ user }: { user: User }) {
   const [updatingProfile, setUpdatingProfile] = useState(false);
   const [zoom, setZoom] = useState(false);
 
-  const savedYear = birthYear(user);
-  const locked: Errors = savedYear ? { namsinh: "Lấy theo ngày sinh trong hồ sơ." } : {};
-  const sent: ClinicalDraft = savedYear ? { ...draft, namsinh: savedYear } : draft;
+  // Profile saved meanwhile (here or in another tab): tiểu sử fields not edited in this form follow it at once.
+  const [profileUser, setProfileUser] = useState(user);
+  if (profileUser !== user) {
+    setProfileUser(user);
+    const saved = profileTieuSuDraft(user);
+    const before = profileTieuSuDraft(profileUser);
+    const next = { ...draft };
+    for (const key of TIEU_SU_KEYS)
+      if (!touched.has(key) && saved[key] !== before[key]) next[key] = saved[key];
+    setDraft(next);
+  }
+
+  const admin = administrative(user);
+  const locked = admin.locked;
+  const sent: ClinicalDraft = { ...draft, ...admin.values };
 
   const localErrors = { ...dateError(examDate, user.birthDate), ...validateClinicalDraft(sent) };
   const errors = {
@@ -123,6 +155,23 @@ function PredictionForm({ user }: { user: User }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
+  // Leaving or reloading while the model runs: the browser asks first (the result would not be shown here).
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+
+  // Coming back from another tab (e.g. the profile page): reload the profile so "Hành chính" is current.
+  useEffect(() => {
+    const reload = () => {
+      if (document.visibilityState === "visible") authService.reloadCurrentUser().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", reload);
+    return () => document.removeEventListener("visibilitychange", reload);
+  }, []);
+
   function setStep(next: number) {
     if (next !== 0) setRevealRequired(true);
     setStepState(next);
@@ -144,12 +193,16 @@ function PredictionForm({ user }: { user: User }) {
     const next = { ...result.draft };
     const notes: Errors = {};
     // Tiểu sử left empty in the file keeps the value from the profile.
-    for (const key of ["gioitinh", ...TIEU_SU_KEYS]) if (!next[key]) next[key] = draft[key] ?? "";
-    if (savedYear) {
-      if (result.draft.namsinh && result.draft.namsinh !== savedYear)
-        notes.namsinh = "Năm sinh trong file khác hồ sơ; hệ thống dùng năm theo ngày sinh đã lưu.";
-      next.namsinh = savedYear;
-    } else if (!next.namsinh) next.namsinh = draft.namsinh ?? "";
+    for (const key of TIEU_SU_KEYS) if (!next[key]) next[key] = draft[key] ?? "";
+    // "Hành chính" always comes from the profile.
+    for (const [key, label] of [
+      ["gioitinh", "Giới tính"],
+      ["namsinh", "Năm sinh"],
+    ]) {
+      if (result.draft[key] && result.draft[key] !== admin.values[key])
+        notes[key] = `${label} trong file khác hồ sơ; hệ thống dùng giá trị trong hồ sơ.`;
+      next[key] = admin.values[key];
+    }
     setDraft(next);
     setImportErrors(result.invalid);
     setImportNotes(notes);
@@ -228,7 +281,12 @@ function PredictionForm({ user }: { user: User }) {
           <Card>
             <div className="wizard-toolbar">
               <div className="stack !gap-2">
-                <ClinicalImport onImport={applyImport} disabled={busy} />
+                <ClinicalImport
+                  onImport={applyImport}
+                  draft={sent}
+                  exportName={`thong-tin-lam-sang-${examDate || today()}.xlsx`}
+                  disabled={busy}
+                />
                 <p className="wizard-toolbar__note">
                   Hệ thống chỉ hỗ trợ định dạng .xlsx theo file mẫu, các mục tiểu sử để trống sẽ tự
                   động giữ nguyên theo mục tiểu sử trong hồ sơ cá nhân
@@ -421,7 +479,7 @@ function PredictionForm({ user }: { user: User }) {
             <div className="wizard-footer__end">
               {busy && (
                 <small role="status" className="wizard-footer__hint">
-                  Đang phân tích, có thể mất tới 30 giây…
+                  Đang phân tích, có thể mất tới 45 giây. Vui lòng không tải lại trang…
                 </small>
               )}
               <Button busy={busy} disabled={!!confirmBlocked} onClick={confirmAndSubmit}>

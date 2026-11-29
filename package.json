@@ -12,6 +12,7 @@
     "template:clinical": "node --experimental-strip-types --no-warnings scripts/build-clinical-template.mts"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.52.0",
     "next": "16.4.5",

@@ -177,7 +177,8 @@ function readValue(field: ClinicalField, cell: Cell): { value: string } | { erro
       ? { error: outside.charAt(0).toLowerCase() + outside.slice(1) }
       : { value: String(number).replace(".", ",") };
   }
-  if (field.kind === "chu") {
+  // Free text, also for `open` choices (sent as the code it means when it matches one, as in the form).
+  if (field.kind === "chu" || field.open) {
     const value = text(cell);
     return value.length > CLINICAL_MAX_TEXT
       ? { error: `dài quá ${CLINICAL_MAX_TEXT} ký tự.` }

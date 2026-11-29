@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Eye, SearchX, Trash2 } from "lucide-react";
 import type { Prediction } from "@/types/prediction";
 import { predictionOutcome } from "@/services/predictionService";
-import { CHANCE_LABEL } from "@/constants/app";
+import { OUTCOME_LABELS, OUTCOME_TONES } from "@/constants/app";
 import { Badge } from "@/components/common/Badge";
 import { formatDate } from "@/utils/format";
-import { FILM_LABELS, filmKey, shortResult } from "@/utils/predictionDisplay";
+import { formatChance, mainChance } from "@/utils/predictionDisplay";
 
 /**
- * Screenings table: Ngày khám, Khả năng mắc bệnh ("Lỗi" for a failed screening), Phim X-quang, Thời gian tạo,
- * Hành động (plus the patient first in admin lists). The header stays visible while the body scrolls inside its container.
+ * Screenings table: Ngày khám, Tỷ lệ rủi ro, Nhãn rủi ro, Có phim X-quang, Thời gian tạo, Hành động (plus the
+ * patient first in admin lists). The header stays visible while the body scrolls inside its container.
  */
 export function HistoryTable({
   records,
@@ -27,15 +27,17 @@ export function HistoryTable({
         <tr>
           {showPatient && <th>Bệnh nhân</th>}
           <th>Ngày khám</th>
-          <th className="num">{CHANCE_LABEL}</th>
-          <th className="center">Phim X-quang</th>
+          <th className="num">Tỷ lệ rủi ro mắc bệnh</th>
+          <th>Nhãn rủi ro</th>
+          <th className="center">Có phim X-quang</th>
           <th>Thời gian tạo</th>
           <th className="center action">Hành động</th>
         </tr>
       </thead>
       <tbody>
         {records.map((prediction) => {
-          const failed = predictionOutcome(prediction) === "FAILED";
+          const outcome = predictionOutcome(prediction);
+          const chance = mainChance(prediction);
           const day = formatDate(prediction.examDate);
           return (
             <tr key={prediction.id}>
@@ -51,13 +53,16 @@ export function HistoryTable({
               )}
               <td>{day}</td>
               <td className="num">
-                {failed ? (
-                  <Badge tone="danger">{shortResult(prediction)}</Badge>
+                {chance === null ? (
+                  <span className="muted-dash">—</span>
                 ) : (
-                  <strong>{shortResult(prediction)}</strong>
+                  <strong>{formatChance(chance)}</strong>
                 )}
               </td>
-              <td className="center">{FILM_LABELS[filmKey(prediction)]}</td>
+              <td>
+                <Badge tone={OUTCOME_TONES[outcome]}>{OUTCOME_LABELS[outcome]}</Badge>
+              </td>
+              <td className="center">{prediction.image ? "Có" : "Không"}</td>
               <td>{formatDate(prediction.createdAt, true)}</td>
               <td className="center action">
                 <div className="row-actions">
@@ -90,7 +95,14 @@ export function HistoryTable({
   );
 }
 
-const COLUMNS = ["Ngày khám", CHANCE_LABEL, "Phim X-quang", "Thời gian tạo", "Hành động"];
+const COLUMNS = [
+  "Ngày khám",
+  "Tỷ lệ rủi ro mắc bệnh",
+  "Nhãn rủi ro",
+  "Có phim X-quang",
+  "Thời gian tạo",
+  "Hành động",
+];
 
 /** No record matches the filters: the table outline with placeholder rows and the message over them. */
 export function NoMatchSkeleton({ showPatient }: { showPatient: boolean }) {

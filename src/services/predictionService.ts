@@ -5,10 +5,14 @@ import { apiAllPages, apiBlob, apiRequest } from "@/lib/apiClient";
 
 const path = (id: string) => `/api/predictions/${encodeURIComponent(id)}`;
 
-/** SUCCESS or FAILED only: the PG model returns a probability without a threshold, so the web draws no
- *  "có/không" conclusion. */
+/** The backend waits 45 s for the model (PREDICT_TIMEOUT) and then saves the screening as "Bị lỗi"; the browser
+ *  waits a little longer for the upload, image check and that answer. */
+export const PREDICTION_TIMEOUT_MS = 60_000;
+
+/** Label of a screening: the model's own baoNguyCo (score ≥ threshold of the with / without X-ray group). */
 export function predictionOutcome(prediction: Prediction): PredictionOutcome {
-  return prediction.status === "FAILED" ? "FAILED" : "SUCCESS";
+  if (prediction.status === "FAILED") return "FAILED";
+  return prediction.baoNguyCo ? "Co" : "Khong";
 }
 
 export const predictionService = {
@@ -23,10 +27,11 @@ export const predictionService = {
   get(id: string) {
     return apiRequest<Prediction>(path(id));
   },
-  /** One multipart request: the data part (JSON, lamSang must contain `tinh`) and the X-ray if any. The backend
-   *  runs the PG model before answering; a model failure still answers 201 with status FAILED. Invalid
-   *  lamSang (missing/unknown tinh, unknown or derived column, wrong value) answers 400 VALIDATION_FAILED with
-   *  fieldErrors keyed `lamSang.<column>`; nothing is saved. */
+  /** One multipart request: the data part (JSON lamSang, no `tinh`) and the X-ray if any. The backend runs the
+   *  PG model before answering and saves the screening only when the model answers (SUCCESS) or after its 45 s
+   *  limit (201, status FAILED, errorCode PREDICT_TIMEOUT). Other model errors answer 4xx/5xx and save nothing.
+   *  Invalid lamSang (unknown or derived column, wrong value) answers 400 VALIDATION_FAILED with fieldErrors keyed
+   *  `lamSang.<column>`. The browser gives up after PREDICTION_TIMEOUT_MS. */
   create(input: PredictionInput) {
     const form = new FormData();
     form.append(
@@ -36,11 +41,18 @@ export const predictionService = {
       }),
     );
     if (input.image) form.append("file", input.image);
-    return apiRequest<Prediction>("/api/predictions", { method: "POST", body: form });
+    return apiRequest<Prediction>("/api/predictions", {
+      method: "POST",
+      body: form,
+      timeoutMs: PREDICTION_TIMEOUT_MS,
+    });
   },
   /** Only for a FAILED screening; the result is written back on the same screening. */
   retry(id: string) {
-    return apiRequest<Prediction>(`${path(id)}/retry`, { method: "POST" });
+    return apiRequest<Prediction>(`${path(id)}/retry`, {
+      method: "POST",
+      timeoutMs: PREDICTION_TIMEOUT_MS,
+    });
   },
   remove(id: string) {
     return apiRequest(path(id), { method: "DELETE" });

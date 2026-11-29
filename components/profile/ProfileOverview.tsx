@@ -4,16 +4,11 @@ import { Pencil, Save, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Gender, User } from "@/types/user";
 import { GENDER_LABELS, ROLE_LABELS } from "@/constants/app";
-import { CLINICAL_GROUP_BY_TITLE, PROVINCES } from "@/constants/clinicalFields";
+import { CLINICAL_GROUP_BY_TITLE } from "@/constants/clinicalFields";
 import { authService } from "@/services/authService";
 import { emptyClinicalDraft } from "@/utils/clinicalForm";
 import type { ClinicalDraft } from "@/utils/clinicalForm";
-import {
-  profileTieuSuDraft,
-  provinceLabel,
-  tieuSuFromDraft,
-  validateTieuSuDraft,
-} from "@/utils/tieuSu";
+import { profileTieuSuDraft, tieuSuFromDraft, validateTieuSuDraft } from "@/utils/tieuSu";
 import { errorMessage, formatDate, today } from "@/utils/format";
 import { validPastDate, validVnMobile } from "@/utils/validation";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -194,20 +189,6 @@ function ProfileEditor({ user }: { user: User }) {
                   <input id="pf-code" value={user.code} readOnly />
                 </FieldCell>
               )}
-              {patient && (
-                <FieldCell label="Tỉnh nơi làm việc" htmlFor="pf-province" span={4}>
-                  <Dropdown
-                    id="pf-province"
-                    value={draft.tinh ?? ""}
-                    disabled={busy}
-                    options={PROVINCES.map((option) => ({
-                      value: option.code,
-                      label: option.label,
-                    }))}
-                    onChange={(value) => setDraft((current) => ({ ...current, tinh: value }))}
-                  />
-                </FieldCell>
-              )}
             </FormSection>
           ) : (
             <FormSection title="Thông tin tài khoản">
@@ -225,13 +206,6 @@ function ProfileEditor({ user }: { user: User }) {
                 value={user.code || ROLE_LABELS[user.role]}
                 span={4}
               />
-              {patient && (
-                <ValueCell
-                  label="Tỉnh nơi làm việc"
-                  value={provinceLabel(draftOf(user))}
-                  span={4}
-                />
-              )}
             </FormSection>
           )}
 

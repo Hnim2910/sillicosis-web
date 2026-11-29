@@ -1,9 +1,17 @@
-import { Activity, ArrowDown, ArrowUp, CalendarClock, ImageIcon, ScanLine } from "lucide-react";
+import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  ScanLine,
+  ShieldCheck,
+  TriangleAlert,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Prediction } from "@/types/prediction";
+import { predictionOutcome } from "@/services/predictionService";
 import { formatDate } from "@/utils/format";
-import { formatChance, pointsBetween, previousSuccess } from "@/utils/predictionDisplay";
+import { formatChance } from "@/utils/predictionDisplay";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -18,14 +26,8 @@ interface Kpi {
   tone: "teal" | "blue" | "amber" | "green";
 }
 
-/** Whole days from an exam date ("YYYY-MM-DD", local day) to `now`; never negative. */
-function daysSince(examDate: string, now: number) {
-  const [y, m, d] = examDate.slice(0, 10).split("-").map(Number);
-  const start = new Date(y, (m || 1) - 1, d || 1).getTime();
-  const today = new Date(now);
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  return Math.max(0, Math.round((end - start) / DAY));
-}
+const percentOf = (count: number, total: number) =>
+  total ? `${Math.round((count / total) * 100)}%` : "0%";
 
 /** The four numbers of the patient dashboard, as a 2 × 2 block. `predictions` is newest first. */
 export function PatientKpis({ predictions, now }: { predictions: Prediction[]; now: number }) {
@@ -33,39 +35,32 @@ export function PatientKpis({ predictions, now }: { predictions: Prediction[]; n
   const recent = predictions.filter(
     (item) => now - new Date(item.createdAt).getTime() <= 30 * DAY,
   ).length;
+  const atRisk = predictions.filter((item) => predictionOutcome(item) === "Co").length;
+  const low = predictions.filter((item) => predictionOutcome(item) === "Khong").length;
+  // Latest score compared with the previous scored screening, with or without an X-ray.
+  const scored = predictions.filter((item) => item.status === "SUCCESS" && item.xacSuat !== null);
+  const latest = scored[0];
+  const previous = scored[1];
 
-  const successes = predictions.filter(
-    (item) => item.status === "SUCCESS" && item.xacSuat !== null,
+  // Nothing to compare with: a neutral placeholder.
+  let trend: ReactNode = (
+    <span className="kpi-trend">
+      <ChevronUp size={16} strokeWidth={2.5} className="kpi-trend__none" aria-hidden="true" />
+      <strong>__%</strong>
+      <span>so với kì trước</span>
+    </span>
   );
-  const latest = successes.length
-    ? successes.reduce((best, item) =>
-        `${item.examDate}|${item.createdAt}` > `${best.examDate}|${best.createdAt}` ? item : best,
-      )
-    : null;
-  const previous = latest ? previousSuccess(successes, latest) : null;
-
-  let trend: ReactNode = latest ? "Chưa có lần khám trước để so sánh" : "Chưa có kết quả";
   if (latest && previous) {
-    const points = pointsBetween(latest.xacSuat ?? 0, previous.xacSuat ?? 0);
-    const Icon = points >= 0 ? ArrowUp : ArrowDown;
-    trend =
-      points === 0 ? (
-        "Không đổi so với lần khám trước đó"
-      ) : (
-        <span className={`kpi-trend ${points > 0 ? "up" : "down"}`}>
-          <Icon size={15} strokeWidth={2.5} aria-label={points > 0 ? "Tăng" : "Giảm"} />
-          <strong>{Math.abs(points)} điểm %</strong>
-          <span>so với lần khám trước đó</span>
-        </span>
-      );
+    const points = Math.round(((latest.xacSuat ?? 0) - (previous.xacSuat ?? 0)) * 100);
+    const Icon = points >= 0 ? ChevronUp : ChevronDown;
+    trend = (
+      <span className={`kpi-trend ${points >= 0 ? "up" : "down"}`}>
+        <Icon size={16} strokeWidth={2.5} aria-label={points >= 0 ? "Tăng" : "Giảm"} />
+        <strong>{Math.abs(points)}%</strong>
+        <span>so với lần trước</span>
+      </span>
+    );
   }
-
-  const withImage = predictions.filter((item) => item.image).length;
-  const newestVisit = predictions.reduce<string | null>(
-    (best, item) => (!best || item.examDate > best ? item.examDate : best),
-    null,
-  );
-  const days = newestVisit ? daysSince(newestVisit, now) : null;
 
   const items: Kpi[] = [
     {
@@ -74,9 +69,9 @@ export function PatientKpis({ predictions, now }: { predictions: Prediction[]; n
       unit: "lượt",
       caption: recent ? (
         <span className="kpi-trend new">
-          <ArrowUp size={15} strokeWidth={2.5} aria-label="Thêm" />
+          <ChevronUp size={16} strokeWidth={2.5} aria-label="Thêm" />
           <strong>{recent}</strong>
-          <span>trong 30 ngày qua</span>
+          <span>lượt trong 30 ngày qua</span>
         </span>
       ) : (
         "Không có lượt mới trong 30 ngày qua"
@@ -85,7 +80,7 @@ export function PatientKpis({ predictions, now }: { predictions: Prediction[]; n
       tone: "teal",
     },
     {
-      label: "Khả năng gần nhất",
+      label: "Nguy cơ gần nhất",
       value: latest ? formatChance(latest.xacSuat ?? 0) : "—",
       detail: latest ? `Ngày khám ${formatDate(latest.examDate)}` : undefined,
       caption: trend,
@@ -93,28 +88,27 @@ export function PatientKpis({ predictions, now }: { predictions: Prediction[]; n
       tone: "blue",
     },
     {
-      label: "Lượt có phim X-quang",
-      value: `${withImage}/${total}`,
+      label: "Có nguy cơ",
+      value: String(atRisk),
       unit: "lượt",
-      caption:
-        total && withImage < total
-          ? "Nên bổ sung phim X-quang ngực ở lần khám tới"
-          : total
-            ? "Mọi lượt đều có phim X-quang"
-            : "Chưa có lượt chẩn đoán",
-      icon: ImageIcon,
+      caption: (
+        <>
+          <strong className="kpi-number">{percentOf(atRisk, total)}</strong> số lượt chẩn đoán
+        </>
+      ),
+      icon: TriangleAlert,
       tone: "amber",
     },
     {
-      label: "Lần khám gần nhất",
-      value: days === null ? "—" : days === 0 ? "Hôm nay" : String(days),
-      unit: days ? "ngày trước" : undefined,
-      detail: newestVisit ? `Ngày khám ${formatDate(newestVisit)}` : undefined,
-      caption:
-        days !== null && days > 365
-          ? "Đã quá 12 tháng: nên khám sức khỏe nghề nghiệp lại"
-          : "Nên khám định kỳ 6–12 tháng/lần",
-      icon: CalendarClock,
+      label: "Nguy cơ thấp",
+      value: String(low),
+      unit: "lượt",
+      caption: (
+        <>
+          <strong className="kpi-number">{percentOf(low, total)}</strong> số lượt chẩn đoán
+        </>
+      ),
+      icon: ShieldCheck,
       tone: "green",
     },
   ];

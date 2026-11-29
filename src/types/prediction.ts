@@ -1,6 +1,6 @@
 export type PredictionStatus = "SUCCESS" | "FAILED";
 
-/** Clinical input of the PG model: column → number or unaccented code / free text. `tinh` is required. */
+/** Clinical input of the PG-noctx model: column → number or unaccented code / free text. No province (`tinh`). */
 export type LamSang = Record<string, string | number>;
 
 export interface PredictionImage {
@@ -23,9 +23,19 @@ export interface Prediction {
   image: PredictionImage | null;
   status: PredictionStatus;
   errorCode: string | null;
-  /** PG result; all null when FAILED. Calibrated probability of ketqua = 1 (0–1). There is no threshold and no
-   *  positive/negative conclusion: the PG threshold is not approved yet. */
+  /** PG result; all null when FAILED. Calibrated probability of ketqua = 1 (0–1). */
   xacSuat: number | null;
+  /** Screening threshold of the group the screening falls in: with an X-ray 0.1627, clinical only 0.0631. */
+  nguong: number | null;
+  /** true = "Có nguy cơ" (xacSuat >= nguong), false = "Nguy cơ thấp". */
+  baoNguyCo: boolean | null;
+  /** With an X-ray only: score of the same model run without the image, against `nguongLamSang` (clinical threshold).
+   *  Null for clinical-only screenings and for X-ray screenings made before the field existed. */
+  xacSuatLamSang?: number | null;
+  nguongLamSang?: number | null;
+  /** With an X-ray only, EXPERIMENTAL: score of the same model run on the image with no clinical information. The
+   *  model never learned this kind of input; no threshold, not validated. */
+  xacSuatAnh?: number | null;
   /** Probability from each fold model; their spread shows how much the result varies. */
   xacSuatTheoFold: number[] | null;
   coAnh: boolean | null;
@@ -49,5 +59,5 @@ export interface PredictionInput {
   image: File | null;
 }
 
-/** Outcome as shown in lists and the dashboard. Only whether the model answered: PG gives no conclusion. */
-export type PredictionOutcome = "SUCCESS" | "FAILED";
+/** Outcome as shown in lists and the dashboard. */
+export type PredictionOutcome = "Co" | "Khong" | "FAILED";

@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, ScanLine, UsersRound } from "lucide-react";
+import { CircleAlert, ScanLine, ShieldCheck, TriangleAlert, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Role } from "@/types/user";
 import type { PredictionOutcome } from "@/types/prediction";
@@ -41,12 +41,23 @@ export function StatCards({
       color: "blue",
     },
     {
-      label: "Thành công",
-      value: counts.SUCCESS,
-      caption: "Đã có kết quả",
-      icon: CircleCheck,
-      color: "",
+      label: "Có nguy cơ",
+      value: counts.Co,
+      caption: "Theo kết quả AI",
+      icon: TriangleAlert,
+      color: "amber",
     },
+    ...(role === "admin"
+      ? []
+      : [
+          {
+            label: "Nguy cơ thấp",
+            value: counts.Khong,
+            caption: "Theo kết quả AI",
+            icon: ShieldCheck,
+            color: "",
+          },
+        ]),
     {
       label: "Bị lỗi",
       value: counts.FAILED,

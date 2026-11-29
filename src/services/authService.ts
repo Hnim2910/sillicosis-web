@@ -44,6 +44,12 @@ export const authService = {
     sessionUser = toUser(user || (await apiRequest<ApiUser>("/api/users/me")));
     return sessionUser;
   },
+  /** Reads the profile again (e.g. it was saved in another tab); the session event fires only when it changed. */
+  async reloadCurrentUser() {
+    if (!sessionUser || !hasStoredSession()) return;
+    const fresh = toUser(await apiRequest<ApiUser>("/api/users/me"));
+    if (JSON.stringify(fresh) !== JSON.stringify(sessionUser)) setSessionUser(fresh);
+  },
   async login(identifier: string, password: string) {
     const response = await apiRequest<AuthResponse>("/api/auth/login", {
       method: "POST",

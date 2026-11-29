@@ -13,12 +13,36 @@ import type { Prediction } from "@/types/prediction";
 import { OUTCOME_LABELS } from "@/constants/app";
 import { predictionOutcome, predictionService } from "@/services/predictionService";
 import { errorMessage, formatDate } from "@/utils/format";
-import { formatChance, predictionErrorText, resultBrief } from "@/utils/predictionDisplay";
+import {
+  formatChance,
+  predictionErrorText,
+  resultBrief,
+  scoreTiles,
+} from "@/utils/predictionDisplay";
+import type { ScoreTile } from "@/utils/predictionDisplay";
 import { Card } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
 import { Alert } from "@/components/common/Feedback";
 
-/** "Kết quả chẩn đoán gần nhất": the estimated chance as on the result page, a short comment and two actions. */
+/** One score tile, as in New Way: the value and where it sits against its threshold. */
+function Score({ tile }: { tile: ScoreTile }) {
+  const above = tile.threshold === null ? null : tile.value >= tile.threshold;
+  return (
+    <div className="score-tile">
+      <span>{tile.label}</span>
+      <strong>{formatChance(tile.value)}</strong>
+      {above === null ? (
+        <small className="score-note">Chỉ dựa trên phim</small>
+      ) : (
+        <small className={above ? "score-above" : "score-below"}>
+          {above ? "Trên" : "Dưới"} ngưỡng {formatChance(tile.threshold!)}
+        </small>
+      )}
+    </div>
+  );
+}
+
+/** "Kết quả chẩn đoán gần nhất": label and %, the X-ray / clinical / combined scores, comment and two actions. */
 export function LatestResultCard({
   prediction,
   onChange,
@@ -46,7 +70,7 @@ export function LatestResultCard({
 
   const outcome = predictionOutcome(prediction);
   const brief = resultBrief(prediction);
-  const withImage = !!prediction.coAnh;
+  const tiles = scoreTiles(prediction);
 
   async function retry() {
     setRetrying(true);
@@ -76,31 +100,40 @@ export function LatestResultCard({
         </Link>
       </div>
 
-      {outcome === "FAILED" ? (
-        <div className="latest-band latest-band--FAILED">
-          <div>
-            <span className="latest-band__label">{OUTCOME_LABELS.FAILED}</span>
-            <p>{predictionErrorText(prediction)}</p>
-          </div>
+      <div className={`latest-band latest-band--${outcome}`}>
+        <div>
+          <span className="latest-band__label">{OUTCOME_LABELS[outcome]}</span>
+          {outcome === "FAILED" && <p>{predictionErrorText(prediction)}</p>}
+        </div>
+        {outcome !== "FAILED" && (
+          <strong className="latest-band__chance">{formatChance(prediction.xacSuat ?? 0)}</strong>
+        )}
+        {outcome === "FAILED" && (
           <Button variant="secondary" busy={retrying} onClick={retry}>
             <RefreshCw size={16} />
             Thử lại
           </Button>
-        </div>
-      ) : (
-        <div className="latest-band latest-band--neutral">
-          <div>
-            <span className="latest-band__label">Khả năng mắc bụi phổi silic</span>
-            <p>
-              {withImage
-                ? "Ước tính từ phim X-quang và thông tin lâm sàng của bạn"
-                : "Ước tính chỉ từ thông tin lâm sàng: nên bổ sung phim X-quang"}
-            </p>
-          </div>
-          <strong className="latest-band__chance">{formatChance(prediction.xacSuat ?? 0)}</strong>
+        )}
+      </div>
+      {error && <Alert>{error}</Alert>}
+
+      {tiles.length > 0 && (
+        <div
+          className={`score-grid${tiles.length + (prediction.coAnh ? 0 : 1) === 2 ? " score-grid--two" : ""}`}
+        >
+          {/* Clinical only: no X-ray score, the tile says so. */}
+          {!prediction.coAnh && (
+            <div className="score-tile">
+              <span>Điểm ảnh X-quang</span>
+              <strong>—</strong>
+              <small className="score-note">Chưa có phim</small>
+            </div>
+          )}
+          {tiles.map((tile) => (
+            <Score key={tile.key} tile={tile} />
+          ))}
         </div>
       )}
-      {error && <Alert>{error}</Alert>}
 
       {brief && (
         <div className="latest-insight">

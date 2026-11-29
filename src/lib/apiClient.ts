@@ -111,10 +111,19 @@ async function parseError(response: Response) {
   );
 }
 
-async function send(path: string, init: RequestInit) {
+async function send(path: string, init: RequestInit, timeoutMs?: number) {
   try {
-    return await fetch(`${API_URL}${path}`, init);
-  } catch {
+    return await fetch(`${API_URL}${path}`, {
+      ...init,
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
+  } catch (reason) {
+    if (reason instanceof DOMException && reason.name === "TimeoutError")
+      throw new ApiError(
+        0,
+        "REQUEST_TIMEOUT",
+        `Máy chủ không phản hồi sau ${Math.round(timeoutMs! / 1000)} giây. Vui lòng thử lại sau.`,
+      );
     throw new ApiError(
       0,
       "NETWORK_ERROR",
@@ -185,21 +194,27 @@ interface RequestOptions {
   body?: unknown;
   /** Public endpoints (login, register, …) skip the Bearer token and the refresh flow. */
   auth?: boolean;
+  /** Gives up after this many milliseconds with ApiError code REQUEST_TIMEOUT (default: no limit). */
+  timeoutMs?: number;
 }
 
 async function authorizedFetch(path: string, options: RequestOptions, accept: string) {
-  const { method = "GET", body, auth = true } = options;
+  const { method = "GET", body, auth = true, timeoutMs } = options;
   const multipart = body instanceof FormData;
   const call = () => {
     const headers: Record<string, string> = { Accept: accept };
     // The browser sets the multipart boundary itself.
     if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
     if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    return send(path, {
-      method,
-      headers,
-      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
-    });
+    return send(
+      path,
+      {
+        method,
+        headers,
+        body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+      },
+      timeoutMs,
+    );
   };
   // At most one refresh per request: either up front (no valid access token) or after a 401.
   let refreshed = false;

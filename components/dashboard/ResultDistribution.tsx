@@ -7,10 +7,11 @@ import { EmptyState } from "@/components/common/Feedback";
 
 /** Ring colours with ≥ 4.5:1 contrast on white. */
 const COLORS: Record<PredictionOutcome, string> = {
-  SUCCESS: "#16806f",
+  Co: "#a8630b",
+  Khong: "#16806f",
   FAILED: "#b04a4a",
 };
-const ORDER: PredictionOutcome[] = ["SUCCESS", "FAILED"];
+const ORDER: PredictionOutcome[] = ["Co", "Khong", "FAILED"];
 const SIZE = 196;
 const STROKE = 26;
 /** Hovered segments grow by HOVER_GROWTH; the margin keeps them inside the SVG so nothing is clipped. */
@@ -18,7 +19,7 @@ const HOVER_GROWTH = 8;
 const RADIUS = (SIZE - STROKE - HOVER_GROWTH - 4) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** Donut of successful vs failed screenings (admin); hovering (or focusing) a segment shows its count and share. */
+/** Donut by result label; hovering (or focusing) a segment shows its count and share. */
 export function ResultDistribution({ counts }: { counts: Record<PredictionOutcome, number> }) {
   const [active, setActive] = useState<PredictionOutcome | null>(null);
   // Cursor position inside the chart; null when the segment was focused with the keyboard.
@@ -37,10 +38,7 @@ export function ResultDistribution({ counts }: { counts: Record<PredictionOutcom
 
   return (
     <Card className="h-full">
-      <CardHeader
-        title="Tình trạng lượt chẩn đoán"
-        description="Lượt đã có kết quả và lượt bị lỗi"
-      />
+      <CardHeader title="Phân bố kết quả" description="Theo nhãn kết quả của mọi lượt chẩn đoán" />
       {!total ? (
         <EmptyState description="Biểu đồ xuất hiện sau lần chẩn đoán đầu tiên." />
       ) : (

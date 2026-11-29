@@ -35,7 +35,7 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
   );
   const { data, loading, error, reload } = useAsync(loader);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const [label, setLabel] = useState("");
   const [film, setFilm] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -50,7 +50,7 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
         searchText(`${prediction.user?.fullName ?? ""} ${prediction.user?.code ?? ""}`).includes(
           searchText(query),
         )) &&
-      (!status || predictionOutcome(prediction) === status) &&
+      (!label || predictionOutcome(prediction) === label) &&
       (!film || filmKey(prediction) === film) &&
       (!from || prediction.examDate >= from) &&
       (!to || prediction.examDate <= to),
@@ -83,18 +83,18 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
       <HistoryFilters
         showSearch={admin}
         query={query}
-        status={status}
+        label={label}
         film={film}
         from={from}
         to={to}
         onQuery={resetPage(setQuery)}
-        onStatus={resetPage(setStatus)}
+        onLabel={resetPage(setLabel)}
         onFilm={resetPage(setFilm)}
         onFrom={resetPage(setFrom)}
         onTo={resetPage(setTo)}
         onClear={() => {
           setQuery("");
-          setStatus("");
+          setLabel("");
           setFilm("");
           setFrom("");
           setTo("");

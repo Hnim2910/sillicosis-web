@@ -42,20 +42,14 @@ export function tieuSuFromDraft(draft: ClinicalDraft): TieuSu {
   );
 }
 
-/** Checks of the profile's tiểu sử: the same as the screening form, but nothing is required (the province is
- *  required only when screening). */
+/** Checks of the profile's tiểu sử: the same as the screening form, but nothing is required (required questions
+ *  such as smoking must be answered only when screening). */
 export function validateTieuSuDraft(draft: ClinicalDraft): Record<string, string> {
   return Object.fromEntries(
     Object.entries(validateClinicalDraft(draft)).filter(
       ([key]) => !(CLINICAL_FIELD_BY_KEY[key]?.required && !(draft[key] ?? "").trim()),
     ),
   );
-}
-
-/** Label of the saved province ("-" when none). */
-export function provinceLabel(draft: ClinicalDraft) {
-  const code = (draft.tinh ?? "").trim();
-  return CLINICAL_FIELD_BY_KEY.tinh.options?.find((option) => option.code === code)?.label || "-";
 }
 
 export function hasTieuSu(user: User) {
@@ -84,14 +78,13 @@ function comparable(key: string, draft: ClinicalDraft): string {
 }
 
 /**
- * Tiểu sử fields whose value in the screening form differs from the profile. The birth year is not listed: it is
- * always the saved birth date's year (shown read-only), or typed for this screening only when there is none.
+ * Tiểu sử fields whose value in the screening form differs from the profile. Gender and birth year are not listed:
+ * the form shows them read-only from the profile.
  */
 export function tieuSuChanges(user: User, draft: ClinicalDraft): TieuSuChange[] {
   const saved = profileTieuSuDraft(user);
-  return ["gioitinh", ...TIEU_SU_KEYS]
-    .filter((key) => comparable(key, saved) !== comparable(key, draft))
-    .map((key) => {
+  return TIEU_SU_KEYS.filter((key) => comparable(key, saved) !== comparable(key, draft)).map(
+    (key) => {
       const field = CLINICAL_FIELD_BY_KEY[key];
       const shown = (source: ClinicalDraft) => {
         const value = comparable(key, source);
@@ -100,26 +93,18 @@ export function tieuSuChanges(user: User, draft: ClinicalDraft): TieuSuChange[] 
           : "-";
       };
       return { key, label: field.label, saved: shown(saved), current: shown(draft) };
-    });
+    },
+  );
 }
 
-/** The whole profile (PUT /api/users/me overwrites everything) with gender and tiểu sử taken from a draft. */
+/** The whole profile (PUT /api/users/me overwrites everything) with the tiểu sử taken from a draft. */
 export function profileWithTieuSu(user: User, draft: ClinicalDraft): ProfileInput {
-  const gioitinh = (draft.gioitinh ?? "").trim();
-  const gender =
-    gioitinh === "Nam"
-      ? "male"
-      : gioitinh === "Nu"
-        ? "female"
-        : user.gender === "other"
-          ? "other"
-          : "";
   return {
     name: user.name,
     email: user.email,
     phone: user.phone,
     birthDate: user.birthDate,
-    gender,
+    gender: user.gender,
     tieuSu: tieuSuFromDraft(draft),
   };
 }

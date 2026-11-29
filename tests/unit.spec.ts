@@ -5,6 +5,8 @@ import {
   clinicalServerErrors,
   emptyClinicalDraft,
   hasClinicalValue,
+  isVisible,
+  matchOption,
   shownClinicalErrors,
   setClinicalValue,
   toLamSang,
@@ -21,16 +23,14 @@ import { predictionOutcome } from "@/services/predictionService";
 import type { Prediction } from "@/types/prediction";
 import {
   clinicalRows,
-  chanceInTen,
   formatChance,
   mainChance,
   resultInsight,
-  recordedFactsLine,
-  previousSuccess,
-  pointsBetween,
-  changeLabel,
   resultBrief,
   resultWarnings,
+  resultBasis,
+  scoreMeanings,
+  scoreTiles,
   FILM_LABELS,
   filmKey,
   shortResult,
@@ -40,13 +40,39 @@ import {
   needsProfileSetup,
   profileTieuSuDraft,
   profileWithTieuSu,
-  provinceLabel,
   tieuSuChanges,
   validateTieuSuDraft,
 } from "@/utils/tieuSu";
 import type { User } from "@/types/user";
 
 // Pure functions only: no browser, no backend.
+
+/** Questions that must be answered before a screening (main symptoms and smoking). */
+const REQUIRED = [
+  "hutthuoc",
+  "ho",
+  "khacdom",
+  "khotho",
+  "daunguc",
+  "chaymui",
+  "khan",
+  "khokhe",
+  "metmoi",
+  "sutcan",
+];
+/** Every required question answered "Không": a draft that can be sent. */
+const ANSWERED: Record<string, string> = {
+  hutthuoc: "Khong hut thuoc",
+  ho: "Khong",
+  khacdom: "Khong",
+  khotho: "Khong",
+  daunguc: "Khong",
+  chaymui: "Khong",
+  khan: "Khong",
+  khokhe: "Khong",
+  metmoi: "Khong",
+  sutcan: "Khong",
+};
 
 test("calendar validation rejects impossible dates and accepts leap days", () => {
   for (const value of [
@@ -71,75 +97,62 @@ test("Vietnamese mobile numbers follow the backend rule", () => {
     expect(validVnMobile(value), value).toBe(false);
 });
 
-test("an empty province is only flagged after Tiếp tục or once the field was changed", () => {
+test("an unanswered required question is only flagged after Tiếp tục or once it was changed", () => {
   const empty = emptyClinicalDraft();
   const errors = { ...validateClinicalDraft(empty), fvctt: "Phải là số." };
   const none = new Set<string>();
-  // Just opened: no province error (only the * mark), other errors still shown; blocking still counts it.
+  // Just opened: no required error (only the * mark), other errors still shown; blocking still counts them.
   expect(shownClinicalErrors(errors, empty, false, none)).toEqual({ fvctt: "Phải là số." });
-  expect(Object.keys(validateClinicalDraft(empty))).toEqual(["tinh"]);
-  // Tiếp tục pressed with the province empty.
-  expect(shownClinicalErrors(errors, empty, true, none).tinh).toBe(
-    "Vui lòng chọn tỉnh nơi làm việc.",
-  );
-  // Chosen, then cleared.
-  expect(shownClinicalErrors(errors, empty, false, new Set(["tinh"]))).toHaveProperty("tinh");
+  expect(Object.keys(validateClinicalDraft(empty)).sort()).toEqual([...REQUIRED].sort());
+  // Tiếp tục pressed with "Ho" unanswered.
+  expect(shownClinicalErrors(errors, empty, true, none).ho).toBe("Vui lòng trả lời câu này.");
+  // Answered, then cleared.
+  expect(shownClinicalErrors(errors, empty, false, new Set(["ho"]))).toHaveProperty("ho");
 });
 
 test("clinical form sends unaccented codes, numbers and only visible follow-ups", () => {
   const empty = emptyClinicalDraft();
-  // The province is the only required field.
-  expect(validateClinicalDraft(empty)).toEqual({ tinh: "Vui lòng chọn tỉnh nơi làm việc." });
   expect(toLamSang(empty)).toEqual({});
-  expect(hasClinicalValue(setClinicalValue(empty, "tinh", "Thai Nguyen"))).toBe(false);
-  let draft = setClinicalValue(empty, "tinh", "Thai Nguyen");
+  expect(hasClinicalValue(empty)).toBe(false);
+  let draft: ReturnType<typeof emptyClinicalDraft> = { ...empty, ...ANSWERED };
   expect(validateClinicalDraft(draft)).toEqual({});
   draft = setClinicalValue(draft, "ho", "Co");
   draft = setClinicalValue(draft, "tdho", "Ban dem");
   draft = setClinicalValue(draft, "fvctt", "3,5");
   draft = setClinicalValue(draft, "cviec", "  công nhân nghiền đá ");
-  draft = setClinicalValue(draft, "theluc", "2");
+  draft = setClinicalValue(draft, "theluc", "5");
   expect(hasClinicalValue(draft)).toBe(true);
   expect(toLamSang(draft)).toEqual({
-    tinh: "Thai Nguyen",
+    ...ANSWERED,
     ho: "Co",
     tdho: "Ban dem",
     fvctt: 3.5,
     cviec: "công nhân nghiền đá",
-    theluc: "2",
+    theluc: "5",
   });
+  expect(toLamSang(draft)).not.toHaveProperty("tinh");
   // Changing the main answer clears its follow-ups.
   draft = setClinicalValue(draft, "ho", "Khong");
   expect(draft.tdho).toBe("");
   expect(toLamSang(draft).tdho).toBeUndefined();
-  const errors = validateClinicalDraft({
-    ...draft,
-    fvctt: "abc",
-    gioitinh: "Nữ",
-    tinh: "Thái Nguyên",
-  });
-  expect(Object.keys(errors).sort()).toEqual(["fvctt", "gioitinh", "tinh"]);
+  const errors = validateClinicalDraft({ ...draft, fvctt: "abc", gioitinh: "Nữ" });
+  expect(Object.keys(errors).sort()).toEqual(["fvctt", "gioitinh"]);
   expect(clinicalServerErrors({ "lamSang.ho": "x", examDate: "y" })).toEqual({ ho: "x" });
-  // The province error goes to its field; columns without a form field are kept, with their name.
+  // Columns without a form field (e.g. the old province) are kept, with their name.
   expect(
     clinicalServerErrors({
-      "lamSang.tinh": "Vui lòng chọn tỉnh.",
-      "lamSang.cotla": "Trường không có trong mô hình.",
+      "lamSang.tinh": "Trường không có trong mô hình.",
+      "lamSang.ho": "x",
     }),
-  ).toEqual({ tinh: "Vui lòng chọn tỉnh.", lamSang: "cotla: Trường không có trong mô hình." });
-  // Exactly the 5 provinces of the training data; nothing the PG model does not take or computes itself.
-  expect(CLINICAL_FIELD_BY_KEY.tinh.options?.map((option) => option.code)).toEqual([
-    "Binh Dinh",
-    "Dong Nai",
-    "Hai Duong",
-    "Phu Yen",
-    "Thai Nguyen",
-  ]);
-  expect(CLINICAL_FIELDS.filter((field) => field.required).map((field) => field.key)).toEqual([
-    "tinh",
-  ]);
+  ).toEqual({ ho: "x", lamSang: "tinh: Trường không có trong mô hình." });
+  expect(
+    CLINICAL_FIELDS.filter((field) => field.required)
+      .map((field) => field.key)
+      .sort(),
+  ).toEqual([...REQUIRED].sort());
   const keys = CLINICAL_FIELDS.map((field) => field.key);
   for (const absent of [
+    "tinh",
     "fvc",
     "fev1",
     "fvclt",
@@ -158,7 +171,6 @@ test("clinical form sends unaccented codes, numbers and only visible follow-ups"
   // The profile only stores the keys of TieuSu.java.
   expect([...TIEU_SU_KEYS].sort()).toEqual(
     [
-      "tinh",
       "cviec",
       "pxuong",
       "tuoinghe",
@@ -176,33 +188,96 @@ test("clinical form sends unaccented codes, numbers and only visible follow-ups"
       "tsngoai",
     ].sort(),
   );
-  // The doctor's lung exam is one collapsed group, all optional.
+  // The lung exam is one group (no "dành cho bác sĩ"), all optional.
   const doctor = CLINICAL_GROUP_BY_TITLE[DOCTOR_GROUP];
-  expect(doctor.collapsible).toBe(true);
+  expect(DOCTOR_GROUP).toBe("Khám lâm sàng");
   expect(doctor.fields.some((field) => field.required)).toBe(false);
   for (const key of ["ranam", "ranno", "ranrit", "ranngay", "rungt1", "goduc6", "vtngay6"])
     expect(doctor.fields.map((field) => field.key)).toContain(key);
   expect(doctor.fields.map((field) => field.key)).not.toContain("bnn");
-  // bnn sits with the symptoms; the province is the first "Hành chính" field and is stored in tieuSu.
+  // bnn sits with the symptoms; "Hành chính" is gender and birth year only.
   const keysOf = (title: string) => CLINICAL_GROUP_BY_TITLE[title].fields.map((field) => field.key);
   expect(keysOf("Triệu chứng & tiền sử")).toContain("bnn");
-  expect(keysOf("Hành chính")[0]).toBe("tinh");
-  expect(TIEU_SU_KEYS[0]).toBe("tinh");
+  expect(keysOf("Hành chính")).toEqual(["gioitinh", "namsinh"]);
   expect(CLINICAL_GROUP_BY_TITLE["Địa điểm"]).toBeUndefined();
+  // Choices follow the codebook's value labels (all of them, in its order).
+  const options = (key: string) => CLINICAL_FIELD_BY_KEY[key].options!.map((option) => option.code);
+  expect(options("loaidom")).toEqual(["Dom nhay", "Dom mu", "Dom mau", "Dom ba dau"]);
+  expect(options("go")).toEqual(["Binh thuong", "Go duc", "Go vang", "Ca go duc va go vang"]);
+  expect(options("rungthan")).toEqual(["Binh thuong", "Tang", "Giam", "Vua tang vua giam"]);
+  expect(options("longnguc")).toEqual(["Can doi", "Khong can doi", "Khac"]);
+  expect(options("khoangls")).toEqual(["Binh thuong", "Gian rong", "Hep", "Khac"]);
+  expect(options("riraopn")).toEqual(["Binh thuong", "Giam", "Khac"]);
+  expect(options("tsho")).toEqual(["Lien tuc", "Tung con", "Khac"]);
+  expect(options("F4BHLD")).toContain("Hiem khi");
+  expect(options("A6")).toContain("Khac");
+  for (const key of ["ranam", "ranno", "ranrit", "ranngay", "vtam1", "rungt1", "goduc6"])
+    expect(options(key)).toEqual(["Co", "Khong"]);
   // Twin levels: the code sent is the most frequent one in the PG spec.
   const codes = (key: string) => CLINICAL_FIELD_BY_KEY[key].options?.map((option) => option.code);
   expect(codes("tsngoai")).toEqual(["KHONG", "MO RT", "mo de"]);
   expect(codes("A7")).toContain('"Khai thac, che tac da"');
   expect(codes("mdkhotho")).toContain('"Kho tho thuong xuyen, ca khi nghi ngoi"');
-  expect(codes("ytotang")).toEqual(expect.arrayContaining(["nghi ngoi do dau", "NGHI NGOI"]));
+  expect(codes("ytotang")).toEqual(["met moi dau tang", "nghi ngoi do dau", "khong"]);
+  // Physical fitness: the five classes of the data, sent as numbers 1–5.
+  expect(codes("theluc")).toEqual(["1", "2", "3", "4", "5"]);
+  expect(CLINICAL_FIELD_BY_KEY.theluc.options?.[0].label).toBe("Loại I – Rất khỏe");
+  // Units the web shows.
+  expect(CLINICAL_FIELD_BY_KEY.slthuoc.unit).toBe("điếu/ngày");
+  expect(CLINICAL_FIELD_BY_KEY.tgsut.unit).toBe("ngày");
+  expect(CLINICAL_FIELD_BY_KEY.tgdau.unit).toBe("phút");
 });
 
-test("outcome is only whether the model answered (PG has no threshold)", () => {
-  const of = (status: string, xacSuat: number | null) =>
-    predictionOutcome({ status, xacSuat } as unknown as Prediction);
+test("follow-ups: n1/n2/n3 after “Khác”, earlier jobs after “Có”, cleared down the chain", () => {
+  let draft: ReturnType<typeof emptyClinicalDraft> = { ...emptyClinicalDraft(), ...ANSWERED };
+  const shown = (key: string) => isVisible(CLINICAL_FIELD_BY_KEY[key], draft);
+  draft = setClinicalValue(draft, "ho", "Co");
+  draft = setClinicalValue(draft, "tsho", "Tung con");
+  expect(shown("n1")).toBe(false);
+  draft = setClinicalValue(draft, "tsho", "Khac");
+  expect(shown("n1")).toBe(true);
+  draft = setClinicalValue(draft, "n1", "Thỉnh thoảng");
+  expect(toLamSang(draft).n1).toBe("thinh thoang");
+  // "Ho" = Không hides tsho and, through it, n1: both cleared.
+  draft = setClinicalValue(draft, "ho", "Khong");
+  expect([draft.tsho, draft.n1]).toEqual(["", ""]);
+  expect(CLINICAL_FIELD_BY_KEY.n2.parent).toEqual({ key: "tcdau", when: "Khac" });
+  expect(CLINICAL_FIELD_BY_KEY.n3.parent).toEqual({ key: "ytodau", when: "Khac" });
+  for (const key of ["cviec1", "tgian1", "cviec2", "tgian2"])
+    expect(CLINICAL_FIELD_BY_KEY[key].parent, key).toEqual({ key: "cv5nam", when: "Co" });
+});
+
+test("open choices: an option by label or code (no accents, any case), otherwise the typed text", () => {
+  const tsnoi = CLINICAL_FIELD_BY_KEY.tsnoi;
+  expect(tsnoi.open).toBe(true);
+  expect(matchOption(tsnoi, "viêm DẠ dày")).toBe("viem da day");
+  expect(matchOption(tsnoi, "Tăng  huyết áp")).toBe("THA");
+  expect(matchOption(tsnoi, "tha")).toBe("THA");
+  expect(matchOption(tsnoi, "Viêm loét tá tràng")).toBeNull();
+  const draft = {
+    ...emptyClinicalDraft(),
+    ...ANSWERED,
+    tsnoi: "Viêm loét tá tràng",
+    tsngoai: "mổ ruột thừa",
+  };
+  expect(validateClinicalDraft(draft)).toEqual({});
+  expect(toLamSang(draft)).toMatchObject({ tsnoi: "Viêm loét tá tràng", tsngoai: "MO RT" });
+  expect(validateClinicalDraft({ ...draft, tsnoi: "x".repeat(501) })).toHaveProperty("tsnoi");
+  // Closed choices still refuse anything outside their list.
+  expect(validateClinicalDraft({ ...draft, A6: "Độc thân" })).toHaveProperty("A6");
+  expect(
+    CLINICAL_FIELDS.filter((field) => field.open)
+      .map((field) => field.key)
+      .sort(),
+  ).toEqual(["benhhh", "n1", "n2", "n3", "tsngoai", "tsnoi"]);
+});
+
+test("outcome follows the model's label (score ≥ threshold of its group)", () => {
+  const of = (status: string, baoNguyCo: boolean | null) =>
+    predictionOutcome({ status, baoNguyCo } as unknown as Prediction);
   expect(of("FAILED", null)).toBe("FAILED");
-  expect(of("SUCCESS", 0.9)).toBe("SUCCESS");
-  expect(of("SUCCESS", 0.1)).toBe("SUCCESS");
+  expect(of("SUCCESS", true)).toBe("Co");
+  expect(of("SUCCESS", false)).toBe("Khong");
 });
 
 test("report wrapping preserves long notes and paragraph breaks", () => {
@@ -214,7 +289,7 @@ test("report wrapping preserves long notes and paragraph breaks", () => {
   expect(lines.every((line) => line.length <= 50)).toBe(true);
 });
 
-test("result shows one chance with or without an X-ray; warnings reworded", () => {
+test("the percentage is shown with or without an X-ray; warnings shown as they are", () => {
   const base = {
     id: "p",
     user: null,
@@ -227,6 +302,8 @@ test("result shows one chance with or without an X-ray; warnings reworded", () =
     errorCode: null,
     createdAt: "2026-01-01T00:00:00Z",
     xacSuat: 0.14,
+    nguong: 0.0631,
+    baoNguyCo: true,
     xacSuatTheoFold: [0.1, 0.2],
     coAnh: false,
     chuYVung: null,
@@ -236,93 +313,103 @@ test("result shows one chance with or without an X-ray; warnings reworded", () =
   } as unknown as Prediction;
   expect(formatChance(0.163)).toBe("16%");
   expect(formatChance(0.004)).toBe("<1%");
+  // The percentage is shown with or without an X-ray.
   expect(mainChance(base)).toBe(0.14);
   expect(mainChance({ ...base, coAnh: true, xacSuat: 0.31 })).toBe(0.31);
   expect(mainChance({ ...base, status: "FAILED", xacSuat: null })).toBeNull();
-  expect(chanceInTen(0.31)).toBe("khoảng 3 người");
-  expect(chanceInTen(0.04)).toBe("chưa đến 1 người");
-  expect(chanceInTen(0.97)).toBe("gần như cả 10 người");
-  const warned = {
-    ...base,
-    canhBao: [
-      "Dữ liệu học gần như không có ca có phim ở Phú Yên; kết quả kèm ảnh ở tỉnh này kém tin cậy.",
-      "Ảnh có vẻ bị đảo âm bản; đã tự đảo lại.",
-    ],
-  };
-  expect(resultWarnings(warned)).toEqual([
-    "Dữ liệu khám ở Phú Yên gần như không có phim X-quang; kết quả kèm ảnh kém tin cậy.",
-    "Ảnh có vẻ bị đảo âm bản; đã tự đảo lại.",
-  ]);
+  const warned = { ...base, canhBao: ["Ảnh có vẻ bị đảo âm bản; đã tự đảo lại.", " "] };
+  expect(resultWarnings(warned)).toEqual(["Ảnh có vẻ bị đảo âm bản; đã tự đảo lại."]);
   expect(resultWarnings({ ...base, canhBao: null })).toEqual([]);
   // Values sent are shown with their Vietnamese labels, in form order.
   expect(clinicalRows(base).map(([label]) => label)).toContain("Giới tính");
 });
 
-test("comment and advice follow the image and what was recorded, never a threshold", () => {
+test("X-ray, clinical and combined scores, explained in plain words as in New Way", () => {
   const base = {
     status: "SUCCESS",
     coAnh: true,
-    xacSuat: 0.31,
-    lamSang: { tuoinghe: 12, ho: "Co", khotho: "Co", hutthuoc: "Co hut thuoc" },
-  } as unknown as Prediction;
-  const image = resultInsight(base)!;
-  expect(image.comment).toBe(
-    "Khả năng mắc bụi phổi silic ước tính từ phim X-quang và thông tin lâm sàng là 31%.",
-  );
-  expect(image.advice[0]).toContain("để bác sĩ đọc phim");
-  expect(image.advice[1]).toContain("Bạn có ghi nhận ho và khó thở");
-  expect(image.advice[2]).toContain("Khám sức khỏe nghề nghiệp định kỳ");
-  expect(image.advice[3]).toContain("N95/P2");
-  expect(image.advice[4]).toContain("Ngừng hút thuốc");
-  expect(image.advice.at(-1)).toContain("Đi khám ngay");
-  const clinical = resultInsight({
-    ...base,
-    coAnh: false,
-    xacSuat: 0.14,
+    xacSuat: 0.38,
+    nguong: 0.1627,
+    baoNguyCo: true,
+    xacSuatLamSang: 0.004,
+    nguongLamSang: 0.0631,
+    xacSuatAnh: 0.68,
     lamSang: {},
-  } as Prediction)!;
-  expect(clinical.comment).toBe(
-    "Khả năng mắc bụi phổi silic ước tính là 14%. Kết quả này chỉ dựa trên thông tin lâm sàng nên chưa phản ánh tình trạng phim phổi.",
-  );
-  expect(clinical.advice[0]).toContain("chụp X-quang ngực thẳng");
-  expect(clinical.advice).toHaveLength(4);
-  const all = [image, clinical].flatMap((item) => [item.comment, ...item.advice]).join(" ");
-  for (const word of ["ngưỡng", "mô hình", "fold", "nguy cơ"]) expect(all).not.toContain(word);
-  expect(resultInsight({ ...base, status: "FAILED" } as Prediction)).toBeNull();
+  } as unknown as Prediction;
+  // Tiles in the New Way order; the X-ray score has no threshold.
+  expect(scoreTiles(base)).toEqual([
+    { key: "anh", label: "Điểm ảnh X-quang", value: 0.68, threshold: null },
+    { key: "lamsang", label: "Điểm lâm sàng", value: 0.004, threshold: 0.0631 },
+    { key: "ghep", label: "Điểm ghép", value: 0.38, threshold: 0.1627 },
+  ]);
+  // One entry per score shown on the left, in the same order; each explains its threshold.
+  const film = scoreMeanings(base)!;
+  expect(film.map((item) => item.key)).toEqual(["ghep", "anh", "lamsang"]);
+  expect(film[0].text).toContain("Ngưỡng 16%");
+  expect(film[1].label).toBe("Điểm ảnh X-quang");
+  expect(film[1].text).toContain("không có ý nghĩa kết luận như điểm ghép");
+  expect(film[2].text).toContain("Ngưỡng 6%");
+  for (const item of film) {
+    // No figures from the training data, no "experimental" wording.
+    expect(item.text).not.toMatch(/người có phim mắc bệnh|người không mắc bệnh có điểm|thử nghiệm/);
+    expect(item.label).not.toMatch(/thử nghiệm/);
+  }
+  expect(resultBasis(base)).toBe("Chẩn đoán dựa trên dữ liệu lâm sàng và ảnh X-quang");
+  // X-ray screenings made before the component scores existed: only the combined score.
+  const old = {
+    ...base,
+    xacSuatLamSang: null,
+    nguongLamSang: null,
+    xacSuatAnh: null,
+  } as Prediction;
+  expect(scoreTiles(old).map((tile) => tile.key)).toEqual(["ghep"]);
+  expect(scoreMeanings(old)!.map((item) => item.key)).toEqual(["ghep"]);
+  // Clinical only: the clinical score against its own threshold, and no X-ray.
+  const clinical = { ...base, coAnh: false, xacSuat: 0.09, nguong: 0.0631 } as Prediction;
+  expect(scoreTiles(clinical)).toEqual([
+    { key: "lamsang", label: "Điểm lâm sàng", value: 0.09, threshold: 0.0631 },
+  ]);
+  const meanings = scoreMeanings(clinical)!;
+  expect(meanings.map((item) => item.key)).toEqual(["lamsang", "image"]);
+  expect(meanings[0].text).toContain("Ngưỡng 6%");
+  expect(meanings[0].text).toContain("không phải là kết luận cuối cùng");
+  expect(resultBasis(clinical)).toBe("Chẩn đoán dựa trên chỉ dữ liệu lâm sàng");
+  expect(scoreMeanings({ ...base, status: "FAILED", xacSuat: null } as Prediction)).toBeNull();
+  expect(scoreTiles({ ...base, status: "FAILED", xacSuat: null } as Prediction)).toEqual([]);
 });
 
-test("result details: recorded factors, previous screening and change in points", () => {
-  const make = (id: string, examDate: string, xacSuat: number | null, status = "SUCCESS") =>
-    ({
-      id,
-      user: { id: "u1", code: null, fullName: "" },
-      examDate,
-      createdAt: `${examDate}T08:00:00Z`,
-      status,
-      xacSuat,
-      coAnh: true,
-      lamSang: { tuoinghe: 12, ho: "Co", khotho: "Co", hutthuoc: "Co hut thuoc" },
-    }) as unknown as Prediction;
-  const current = make("c", "2026-06-01", 0.31);
-  expect(recordedFactsLine(current)).toBe("Tuổi nghề 12 năm · ho, khó thở · đang hút thuốc");
-  expect(recordedFactsLine({ ...current, lamSang: {} })).toBeNull();
-  const list = [
-    current,
-    make("later", "2026-07-01", 0.2),
-    make("failed", "2026-05-20", null, "FAILED"),
-    make("prev", "2026-05-01", 0.26),
-    make("old", "2026-01-01", 0.1),
-    { ...make("other", "2026-05-25", 0.5), user: { id: "u2", code: null, fullName: "" } },
-  ];
-  expect(previousSuccess(list, current)?.id).toBe("prev");
-  expect(previousSuccess([current], current)).toBeNull();
-  expect(pointsBetween(0.31, 0.26)).toBe(5);
-  expect(changeLabel(5)).toBe("Tăng 5 điểm %");
-  expect(changeLabel(-3)).toBe("Giảm 3 điểm %");
-  expect(changeLabel(0)).toBe("Không đổi");
-  const brief = resultBrief(current)!;
+test("comment and advice follow the image, the threshold and what was recorded", () => {
+  const base = {
+    status: "SUCCESS",
+    coAnh: true,
+    xacSuat: 0.55,
+    nguong: 0.1627,
+    baoNguyCo: true,
+    lamSang: { tuoinghe: 12, ho: "Co", khotho: "Co", hutthuoc: "Co hut thuoc" },
+  } as unknown as Prediction;
+  const atRisk = resultInsight(base)!;
+  expect(atRisk.comment).toContain("55%");
+  expect(atRisk.comment).toContain("cao hơn ngưỡng sàng lọc 16%");
+  expect(atRisk.comment).toContain("tuổi nghề 12 năm, có ho và khó thở và đang hút thuốc");
+  expect(atRisk.advice[0]).toContain("chuyên khoa hô hấp");
+  expect(atRisk.advice.some((line) => line.startsWith("Ngừng hút thuốc"))).toBe(true);
+  const clinicalLow = resultInsight({
+    ...base,
+    coAnh: false,
+    xacSuat: 0.04,
+    nguong: 0.0631,
+    baoNguyCo: false,
+    lamSang: { ho: "Co" },
+  } as Prediction)!;
+  expect(clinicalLow.comment).toContain("chưa dựa trên phim X-quang");
+  expect(clinicalLow.comment).toContain("4%, thấp hơn ngưỡng sàng lọc 6%");
+  expect(clinicalLow.advice[0]).toContain("chụp X-quang ngực thẳng");
+  expect(clinicalLow.advice.some((line) => line.includes("Bạn có ghi nhận ho"))).toBe(true);
+  expect(clinicalLow.advice.some((line) => line.startsWith("Ngừng hút thuốc"))).toBe(false);
+  expect(resultInsight({ ...base, status: "FAILED" } as Prediction)).toBeNull();
+  const brief = resultBrief(base)!;
+  expect(brief.comment).toContain("cao hơn ngưỡng sàng lọc 16%");
   expect(brief.advice).toHaveLength(2);
-  for (const word of ["ngưỡng", "mô hình", "nguy cơ"]) expect(brief.comment).not.toContain(word);
 });
 
 test("number fields only keep digits and one decimal separator; ranges are checked", () => {
@@ -331,7 +418,7 @@ test("number fields only keep digits and one decimal separator; ranges are check
   expect(sanitizeNumberInput("-3")).toBe("3");
   const errors = validateClinicalDraft({
     ...emptyClinicalDraft(),
-    tinh: "Phu Yen",
+    ...ANSWERED,
     cao: "300",
     fvctt: "3,5",
     tuoinghe: "71",
@@ -354,7 +441,6 @@ test("tiểu sử: pre-filled from the profile, differences listed, saved with t
     birthDate: "1980-05-06",
     gender: "female",
     tieuSu: {
-      tinh: "Thai Nguyen",
       cviec: "Thợ mài đá",
       tuoinghe: 12.5,
       hutthuoc: "Khong hut thuoc",
@@ -364,35 +450,33 @@ test("tiểu sử: pre-filled from the profile, differences listed, saved with t
   expect(draft).toMatchObject({
     gioitinh: "Nu",
     namsinh: "1980",
-    tinh: "Thai Nguyen",
     cviec: "Thợ mài đá",
     tuoinghe: "12,5",
   });
-  expect(provinceLabel(draft)).toBe("Thái Nguyên");
-  // In the profile nothing is required: an empty province is not an error there (it is when screening).
+  expect(draft).not.toHaveProperty("tinh");
+  // In the profile nothing is required: an unanswered "Hút thuốc" is not an error there (it is when screening).
   expect(validateTieuSuDraft(emptyClinicalDraft())).toEqual({});
-  expect(validateClinicalDraft(emptyClinicalDraft())).toHaveProperty("tinh");
+  expect(validateClinicalDraft(emptyClinicalDraft())).toHaveProperty("hutthuoc");
   expect(tieuSuChanges(user, draft)).toEqual([]);
   // Same number written differently is not a change; a new value and a cleared one are.
   let edited = setClinicalValue(draft, "tuoinghe", "12,50");
   edited = setClinicalValue(edited, "pxuong", "Nghiền sàng");
   edited = setClinicalValue(edited, "cviec", "");
-  edited = setClinicalValue(edited, "tinh", "Dong Nai");
   edited = setClinicalValue(edited, "fvctt", "3,8"); // not tiểu sử
   edited = setClinicalValue(edited, "namsinh", "1999"); // never offered: comes from the birth date
+  edited = setClinicalValue(edited, "gioitinh", "Nam"); // never offered: read-only from the profile
   expect(tieuSuChanges(user, edited)).toEqual([
-    { key: "tinh", label: "Tỉnh nơi làm việc", saved: "Thái Nguyên", current: "Đồng Nai" },
     { key: "cviec", label: "Công việc hiện tại", saved: "Thợ mài đá", current: "-" },
     { key: "pxuong", label: "Phân xưởng / bộ phận", saved: "-", current: "Nghiền sàng" },
   ]);
-  expect(profileWithTieuSu(user, setClinicalValue(edited, "gioitinh", "Nam"))).toEqual({
+  // Gender stays the profile's.
+  expect(profileWithTieuSu(user, edited)).toEqual({
     name: "Người Thử",
     email: "a@example.com",
     phone: "",
     birthDate: "1980-05-06",
-    gender: "male",
+    gender: "female",
     tieuSu: {
-      tinh: "Dong Nai",
       pxuong: "Nghiền sàng",
       tuoinghe: 12.5,
       hutthuoc: "Khong hut thuoc",
@@ -409,17 +493,30 @@ test("tiểu sử: pre-filled from the profile, differences listed, saved with t
   );
 });
 
-test("history table: chance or “Lỗi”, with / without X-ray", () => {
+test("history table: label plus the percentage", () => {
   const base = { id: "h", examDate: "2026-06-01", lamSang: {} } as unknown as Prediction;
   const ok = {
     ...base,
     status: "SUCCESS",
     xacSuat: 0.27,
+    nguong: 0.1627,
+    baoNguyCo: true,
+    coAnh: true,
     image: { id: "i" },
   } as unknown as Prediction;
+  const clinical = {
+    ...base,
+    status: "SUCCESS",
+    xacSuat: 0.04,
+    nguong: 0.0631,
+    baoNguyCo: false,
+    coAnh: false,
+    image: null,
+  } as unknown as Prediction;
   const failed = { ...base, status: "FAILED", xacSuat: null, image: null } as unknown as Prediction;
-  expect(shortResult(ok)).toMatch(/^27\s?%$/);
-  expect(shortResult(failed)).toBe("Lỗi");
+  expect(shortResult(ok)).toMatch(/^Có nguy cơ · 27\s?%$/);
+  expect(shortResult(clinical)).toMatch(/^Nguy cơ thấp · 4\s?%$/);
+  expect(shortResult(failed)).toBe("Bị lỗi");
   expect(FILM_LABELS[filmKey(ok)]).toBe("Có phim");
   expect(FILM_LABELS[filmKey(failed)]).toBe("Không phim");
 });

@@ -6,20 +6,21 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: "Quản trị viên",
 };
 export const GENDER_LABELS = { male: "Nam", female: "Nữ", other: "Khác" };
-/** Whether the screening has a result. PG gives no conclusion, so there is no "at risk" / "low risk" label. */
+/** The only three result labels, for screenings with and without an X-ray (team decision). Never
+ *  "dương tính"/"âm tính": this is screening only. "Có nguy cơ" = PG score ≥ the threshold of its group. */
 export const OUTCOME_LABELS: Record<PredictionOutcome, string> = {
-  SUCCESS: "Đã có kết quả",
+  Co: "Có nguy cơ",
+  Khong: "Nguy cơ thấp",
   FAILED: "Bị lỗi",
 };
 export const OUTCOME_TONES: Record<PredictionOutcome, "warning" | "success" | "danger"> = {
-  SUCCESS: "success",
+  Co: "warning",
+  Khong: "success",
   FAILED: "danger",
 };
-/** Name of the headline number, with or without an X-ray. */
-export const CHANCE_LABEL = "Khả năng mắc bệnh";
-/** Written by the web on every result (the backend's disclaimer is not shown). */
-export const RESULT_DISCLAIMER =
-  "Kết quả chỉ mang tính chất tham khảo, không thay thế chẩn đoán của bác sĩ.";
+/** Name of the PG score, by what it was computed from. */
+export const CHANCE_LABEL = "Tỷ lệ rủi ro mắc bệnh";
+export const CLINICAL_CHANCE_LABEL = "Kết quả dựa trên thông tin lâm sàng";
 /** Shown on every clinical-only result. */
 export const NO_IMAGE_NOTE =
   "Kết quả chỉ dựa trên thông tin lâm sàng. Nên bổ sung phim X-quang ngực thẳng để kết quả chính xác và đầy đủ hơn.";
@@ -27,7 +28,8 @@ export const NO_IMAGE_NOTE =
 export const PREDICTION_ERRORS: Record<string, string> = {
   PREDICT_UNAVAILABLE: "Dịch vụ phân tích đang không hoạt động. Vui lòng thử lại sau.",
   PREDICT_DISABLED: "Chức năng phân tích đang tạm tắt. Vui lòng thử lại sau.",
-  PREDICT_TIMEOUT: "Dịch vụ phân tích phản hồi quá lâu. Vui lòng thử lại.",
+  PREDICT_TIMEOUT:
+    "Mô hình không trả kết quả trong 45 giây nên lượt này được ghi nhận là bị lỗi. Vui lòng thử lại.",
   PREDICT_IMAGE_REJECTED:
     "Dịch vụ phân tích từ chối ảnh này. Hãy dùng ảnh X-quang ngực thẳng rõ nét khác.",
   PREDICT_BAD_RESPONSE: "Dịch vụ phân tích trả về kết quả không hợp lệ. Vui lòng thử lại.",
@@ -37,12 +39,11 @@ export const PREDICTION_ERRORS: Record<string, string> = {
 };
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const RESULT_NOTICE =
-  "Kết quả thử nghiệm, chỉ mang tính sàng lọc tham khảo; cần khám bác sĩ chuyên khoa để được chẩn đoán.";
-/** What the result is based on, shown on the confirmation step of "Chẩn đoán mới".
- *  No comparison with the training data or an average is shown anywhere (user's decision). */
+  "Kết quả mang tính sàng lọc tham khảo; cần khám bác sĩ chuyên khoa để được chẩn đoán.";
+/** What the result is based on, shown on the confirmation step of "Chẩn đoán mới". */
 export const MODEL_LIMITATIONS = [
   "Đây là công cụ hỗ trợ sàng lọc; kết quả không thay thế chẩn đoán và đánh giá của bác sĩ.",
   "Khi có phim X-quang ngực thẳng, kết quả được ước tính từ cả phim và thông tin lâm sàng.",
-  "Khi chưa có phim, kết quả chỉ dựa trên thông tin lâm sàng nên chưa phản ánh tình trạng phổi; nên bổ sung phim X-quang ngực.",
+  "Khi chỉ có thông tin lâm sàng, kết quả mang tính gợi ý có nên chụp phim hay không, chưa phải nghi bệnh.",
 ];
 export const MODEL_SCOPE_NOTICE = MODEL_LIMITATIONS.join(" ");

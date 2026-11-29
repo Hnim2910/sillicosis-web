@@ -11,6 +11,8 @@ import {
   validateClinicalDraft,
 } from "@/utils/clinicalForm";
 import { importClinicalValues, readClinicalFile, readTemplateRows } from "@/utils/clinicalImport";
+import { fillTemplate } from "@/utils/clinicalExport";
+import { strFromU8, unzipSync } from "fflate";
 
 // Works on the real template (public/templates); fake values only.
 
@@ -59,7 +61,6 @@ test("values are read tolerantly: accents, case, yes/no spellings, units, decima
         theluc: "Loại 2",
         cao: "165cm",
         fvctt: "3,5",
-        tinh: "thái nguyên",
         khotho: "CÓ",
         mdkhotho: "kho tho khi gang",
       }),
@@ -78,11 +79,15 @@ test("values are read tolerantly: accents, case, yes/no spellings, units, decima
     theluc: "2",
     cao: 165,
     fvctt: 3.5,
-    tinh: "Thai Nguyen",
     khotho: "Co",
     mdkhotho: "Kho tho khi gang suc",
   });
-  expect(validateClinicalDraft(result.draft)).toEqual({});
+  // Only the required questions left unanswered in the file remain to be filled in.
+  expect(
+    Object.values(validateClinicalDraft(result.draft)).every(
+      (message) => message === "Vui lòng trả lời câu này.",
+    ),
+  ).toBe(true);
 });
 
 test("unreadable values are reported per field without repeating the value, and left empty", async () => {
@@ -148,6 +153,12 @@ test("follow-up with a value while its main question is 'Khong' is kept, reporte
   expect(setClinicalValue(draft, "ho", "Khong").tdho).toBe("");
 });
 
+test("free-text history boxes keep the text, sent as a code when it matches one", () => {
+  const result = importClinicalValues({ tsnoi: "tăng huyết áp", tsngoai: "Mổ sỏi thận" });
+  expect(result.invalid).toEqual({});
+  expect(toLamSang(result.draft)).toEqual({ tsnoi: "THA", tsngoai: "Mổ sỏi thận" });
+});
+
 test("readTemplateRows refuses a sheet without the marker", () => {
   expect(() =>
     readTemplateRows([["Mã trường", "Nhóm", "Thông tin", "Đơn vị", "Giá trị", "Hướng dẫn"]]),
@@ -160,4 +171,45 @@ test("A9a / A9b are not asked but sent as copies of tuoinghe / nampx; A12 is not
   const draft = { ...emptyClinicalDraft(), tuoinghe: "12", nampx: "5,5" };
   expect(toLamSang(draft)).toEqual({ tuoinghe: 12, nampx: 5.5, A9a: 12, A9b: 5.5 });
   expect(toLamSang({ ...emptyClinicalDraft(), ho: "Co" })).toEqual({ ho: "Co" });
+});
+
+test("'Xuất file' writes the form into the template: same layout and lists, and it imports back to the same form", async () => {
+  const source = importClinicalValues(
+    await readClinicalFile(
+      await filled({
+        gioitinh: "nữ",
+        namsinh: 1980,
+        tuoinghe: 12,
+        ho: "Có",
+        tdho: "Ban đêm",
+        hutthuoc: "có",
+        slthuoc: 10,
+        theluc: "Loại 2",
+        cao: 165,
+        fvctt: "3,5",
+        tsnoi: "Viêm loét dạ dày & <test>",
+        cviec: "Công nhân nghiền đá",
+      }),
+    ),
+  ).draft;
+  // A hidden follow-up (its main question is "Không") is not exported.
+  const draft = { ...source, khotho: "Khong", mdkhotho: "Kho tho khi gang suc" };
+  const template = new Uint8Array(readFileSync(TEMPLATE));
+  const bytes = fillTemplate(template, draft);
+  const back = importClinicalValues(await readClinicalFile(new File([bytes as BlobPart], "xuat.xlsx")));
+  expect(back.invalid).toEqual({});
+  expect(toLamSang(back.draft)).toEqual(toLamSang(draft));
+  expect(back.draft.mdkhotho).toBe("");
+  // Drop-down cells hold the option's label, as when chosen in Excel.
+  const sheet = (files: Record<string, Uint8Array>) => strFromU8(files["xl/worksheets/sheet1.xml"]);
+  const out = unzipSync(bytes);
+  expect(sheet(out)).toContain("Ban đêm");
+  // Everything but the value cells is unchanged: drop-down lists, protection, other sheets.
+  const original = unzipSync(template);
+  const count = (xml: string, tag: string) => xml.split(tag).length - 1;
+  expect(count(sheet(out), "<dataValidation ")).toBe(count(sheet(original), "<dataValidation "));
+  expect(sheet(out)).toContain("<sheetProtection");
+  expect(Object.keys(out).sort()).toEqual(Object.keys(original).sort());
+  for (const name of Object.keys(original))
+    if (name !== "xl/worksheets/sheet1.xml") expect(out[name]).toEqual(original[name]);
 });

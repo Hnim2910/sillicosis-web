@@ -1,28 +1,22 @@
 import type { Prediction } from "@/types/prediction";
-import { CHANCE_LABEL, RESULT_DISCLAIMER } from "@/constants/app";
+import { MODEL_LIMITATIONS, NO_IMAGE_NOTE, OUTCOME_LABELS, RESULT_NOTICE } from "@/constants/app";
+import { predictionOutcome } from "@/services/predictionService";
 import { formatDate } from "@/utils/format";
 import {
-  chanceInTen,
-  changeLabel,
   clinicalRows,
   formatChance,
-  pointsBetween,
-  recordedFactsLine,
+  formatPercent,
+  chanceLabel,
+  mainChance,
   resultInsight,
-  resultWarnings,
 } from "@/utils/predictionDisplay";
 import { loadImage } from "@/services/imageService";
 import { wrapText } from "@/utils/wrapText";
 
 export const reportService = {
   /** `imageUrl`: object URL of the screening's X-ray (see useImageUrl), null for a clinical-only screening.
-   *  `previous`: the patient's earlier successful screening, for "So với lần trước".
    *  Only for a successful prediction. */
-  async download(
-    prediction: Prediction,
-    imageUrl: string | null,
-    previous: Prediction | null = null,
-  ) {
+  async download(prediction: Prediction, imageUrl: string | null) {
     if (prediction.status !== "SUCCESS") throw new Error("Lượt chẩn đoán chưa có kết quả.");
     const { jsPDF } = await import("jspdf");
     await document.fonts.ready;
@@ -44,7 +38,7 @@ export const reportService = {
     function savePage() {
       ctx!.font = "18px Arial";
       ctx!.fillStyle = "#85949d";
-      ctx!.fillText(`SilicoCare · Trang ${page}`, 70, 1708);
+      ctx!.fillText(`SilicoCare · Kết quả sàng lọc · Trang ${page}`, 70, 1708);
       if (page > 1) pdf.addPage();
       pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, 210, 297);
       page += 1;
@@ -64,76 +58,33 @@ export const reportService = {
         y += size * 1.6;
       }
     }
-    function heading(text: string) {
-      y += 18;
-      line(text, 25, true);
-    }
-
-    const value = prediction.xacSuat ?? 0;
-    const chance = formatChance(value);
-    const withImage = !!prediction.coAnh;
-    const warnings = resultWarnings(prediction);
-    const facts = recordedFactsLine(prediction);
-    const insight = resultInsight(prediction);
-
     startPage();
     line("SILICOCARE", 23, true);
     y += 15;
     line("BÁO CÁO SÀNG LỌC BỤI PHỔI SILIC", 34, true);
-    y += 10;
+    line("KẾT QUẢ SÀNG LỌC CỦA MÔ HÌNH AI · KHÔNG THAY THẾ CHẨN ĐOÁN CỦA BÁC SĨ", 20);
+    y += 20;
     if (prediction.user)
       line(
         `Bệnh nhân: ${prediction.user.fullName}${prediction.user.code ? ` · ${prediction.user.code}` : ""}`,
       );
-    y += 15;
-    line(`Khả năng mắc bụi phổi silic: ${chance}`, 30, true);
-    line(
-      withImage
-        ? "Ước tính từ phim X-quang và thông tin lâm sàng của bạn"
-        : "Ước tính chỉ từ thông tin lâm sàng: nên bổ sung phim X-quang",
-      21,
-    );
-    if (warnings.length) {
-      y += 10;
-      line("Lưu ý về ảnh", 21, true);
-      for (const text of warnings) line(`• ${text}`, 21);
-    }
-    y += 10;
-    line(RESULT_DISCLAIMER, 21, true);
-
-    heading("Chi tiết kết quả");
-    line(`Ngày khám: ${formatDate(prediction.examDate)}`, 21);
-    line(`${CHANCE_LABEL}: ${chance}`, 21);
-    if (previous)
-      line(
-        `So với lần trước: ${changeLabel(pointsBetween(value, previous.xacSuat ?? 0))} (lần trước ${formatChance(previous.xacSuat ?? 0)}, ngày ${formatDate(previous.examDate)})`,
-        21,
-      );
-    line(
-      `Dữ liệu đã dùng: ${withImage ? "Phim X-quang + lâm sàng" : "Chỉ lâm sàng (chưa có phim)"}`,
-      21,
-    );
-    if (facts) line(`Yếu tố ghi nhận: ${facts}`, 21);
-
-    heading("Cách hiểu kết quả");
-    line(
-      `• ${CHANCE_LABEL}: ước tính từ dữ liệu khám sàng lọc bụi phổi silic ở 5 tỉnh. Con số ${chance} nghĩa là: trong 10 người có thông tin giống bạn, ${chanceInTen(value)} có kết quả khám dương tính.`,
-      21,
-    );
-    line(
-      "• Không xếp loại “có nguy cơ” hay “nguy cơ thấp”: hệ thống chỉ đưa ra con số ước tính, không tự kết luận. Hãy mang con số này khi trao đổi với bác sĩ.",
-      21,
-    );
-
+    line(`Ngày khám: ${formatDate(prediction.examDate)}`);
+    const chance = mainChance(prediction);
+    line(`Kết quả: ${OUTCOME_LABELS[predictionOutcome(prediction)]}`, 28, true);
+    if (chance !== null) line(`${chanceLabel(prediction)}: ${formatChance(chance)}`, 24, true);
+    if (!prediction.coAnh) line(NO_IMAGE_NOTE, 21);
+    const insight = resultInsight(prediction);
     if (insight) {
-      heading("Nhận xét");
-      line(insight.comment, 21);
-      heading("Lời khuyên");
+      line(`Nhận xét: ${insight.comment}`, 21);
+      line("Lời khuyên:", 21, true);
       for (const advice of insight.advice) line(`• ${advice}`, 21);
     }
-
+    line(
+      `Mô hình: ${prediction.modelName || "Không rõ"} · Phiên bản ${prediction.modelVersion} · Chẩn đoán lúc ${formatDate(prediction.createdAt, true)}`,
+      20,
+    );
+    y += 15;
     if (imageUrl) {
-      heading("Phim X-quang");
       const image = await loadImage(imageUrl);
       const ratio = Math.min(460 / image.naturalWidth, 440 / image.naturalHeight);
       const width = image.naturalWidth * ratio,
@@ -144,12 +95,23 @@ export const reportService = {
       }
       ctx.drawImage(image, 72, y, width, height);
       y += height + 35;
+    } else {
+      y += 15;
     }
-
     const rows = clinicalRows(prediction);
-    heading("Thông tin lâm sàng");
+    line("Thông tin lâm sàng", 25, true);
     if (!rows.length) line("Không nhập thông tin lâm sàng.", 21);
-    for (const [label, text] of rows) line(`${label}: ${text}`, 21);
+    for (const [label, value] of rows) line(`${label}: ${value}`, 21);
+    y += 20;
+    line("Chi tiết kỹ thuật", 20, true);
+    line(
+      `${prediction.coAnh ? "Có phim X-quang" : "Không phim"}: điểm ${formatPercent(prediction.xacSuat ?? 0)} (ngưỡng ${formatPercent(prediction.nguong ?? 0)})`,
+      18,
+    );
+    y += 15;
+    line(prediction.disclaimer, 20, true);
+    for (const limit of MODEL_LIMITATIONS) line(`• ${limit}`, 20);
+    line(RESULT_NOTICE, 20);
     savePage();
     pdf.save(`SilicoCare-${prediction.user?.code || "ket-qua"}-${prediction.examDate}.pdf`);
   },

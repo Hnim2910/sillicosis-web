@@ -93,19 +93,23 @@ for (const group of CLINICAL_GROUPS) {
     const parentAnswer = parent?.options?.find(
       (option) => option.code === field.parent!.when,
     )?.label;
+    const fromProfile = group.title === "Hành chính";
+    const label = field.required ? `${field.label} (bắt buộc)` : field.label;
     row.values = [
       field.key,
       group.title,
-      parent ? `   ↳ ${field.label} (khi “${parent.label}” = ${parentAnswer})` : field.label,
+      parent ? `   ↳ ${label} (khi “${parent.label}” = ${parentAnswer})` : label,
       field.unit ?? "",
       null,
-      field.kind === "muc"
-        ? "Chọn từ danh sách"
-        : field.kind === "so"
-          ? field.key === "namsinh"
-            ? `Năm, từ ${field.min} đến ${field.max}`
-            : `Số${field.min !== undefined ? `, từ ${String(field.min).replace(".", ",")} đến ${field.max}` : ""}; dấu thập phân “,” hoặc “.”`
-          : `Chữ, tối đa ${CLINICAL_MAX_TEXT} ký tự${field.hint ? `. ${field.hint}` : ""}`,
+      fromProfile
+        ? "Lấy theo hồ sơ cá nhân, không cần điền"
+        : field.kind === "muc" && !field.open
+          ? "Chọn từ danh sách"
+          : field.kind === "so"
+            ? field.key === "namsinh"
+              ? `Năm, từ ${field.min} đến ${field.max}`
+              : `Số${field.min !== undefined ? `, từ ${String(field.min).replace(".", ",")} đến ${field.max}` : ""}; dấu thập phân “,” hoặc “.”`
+            : `Chữ, tối đa ${CLINICAL_MAX_TEXT} ký tự${field.hint ? `. ${field.hint}` : ""}`,
     ];
     row.eachCell({ includeEmpty: true }, (cell, column) => {
       cell.border = box;
@@ -116,7 +120,7 @@ for (const group of CLINICAL_GROUPS) {
     valueCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: INPUT_FILL } };
     valueCell.protection = { locked: false };
 
-    if (field.kind === "muc" && field.options) {
+    if (field.kind === "muc" && field.options && !field.open) {
       const letter = lists.getColumn(listColumn).letter;
       field.options.forEach((option, index) => {
         lists.getCell(index + 1, listColumn).value = option.label;
@@ -140,7 +144,7 @@ for (const group of CLINICAL_GROUPS) {
         errorTitle: "Số không hợp lệ",
         error: `Nhập một số từ ${field.min} đến ${field.max}.`,
       };
-    } else if (field.kind === "chu") {
+    } else if (field.kind === "chu" || field.open) {
       valueCell.dataValidation = {
         type: "textLength",
         operator: "lessThanOrEqual",
@@ -167,11 +171,11 @@ guide.columns = [{ width: 110 }];
   "HƯỚNG DẪN ĐIỀN MẪU THÔNG TIN LÂM SÀNG",
   "",
   "1. Mỗi file dùng cho MỘT lần khám. Điền ở sheet “Thông tin lâm sàng”, cột “Giá trị” (ô nền vàng).",
-  "2. Bắt buộc điền “Tỉnh nơi làm việc”. Các ô khác có thể để trống: ô trống được xem là chưa ghi nhận.",
-  "3. Ô có danh sách: bấm vào ô và chọn giá trị. Ô số: chỉ nhập số, có thể dùng dấu phẩy thập phân (ví dụ 3,5).",
-  "4. Câu hỏi có dấu ↳ chỉ cần điền khi câu hỏi chính phía trên có câu trả lời tương ứng (thường là “Có”).",
+  "2. Các câu ghi “(bắt buộc)” (triệu chứng chính, hút thuốc) cần trả lời Có hoặc Không. Các ô khác có thể để trống: ô trống được xem là chưa ghi nhận.",
+  "3. Ô có danh sách: bấm vào ô và chọn giá trị (danh sách theo codebook của bộ dữ liệu). Ô chữ: tự ghi. Ô số: chỉ nhập số, có thể dùng dấu phẩy thập phân (ví dụ 3,5).",
+  "4. Câu hỏi có dấu ↳ chỉ cần điền khi câu hỏi chính phía trên có câu trả lời tương ứng (thường là “Có” hoặc “Khác”).",
   "5. Nhóm “Tiểu sử” được điền sẵn từ hồ sơ trên hệ thống; giá trị trong file sẽ thay thế cho lần chẩn đoán này.",
-  "6. Năm sinh luôn lấy theo ngày sinh trong hồ sơ nếu hồ sơ đã có ngày sinh.",
+  "6. Nhóm “Hành chính” (giới tính, năm sinh) luôn lấy theo hồ sơ cá nhân; giá trị ghi trong file được bỏ qua.",
   "7. Không đổi tên sheet, không thêm hoặc xoá dòng: hệ thống chỉ nhận file đúng mẫu.",
   "8. File chỉ được đọc trên máy của bạn để điền form; nội dung file không được tải lên máy chủ.",
 ].forEach((text, index) => {

@@ -6,16 +6,16 @@ import { FILM_LABELS } from "@/utils/predictionDisplay";
 import { Dropdown } from "@/components/common/Dropdown";
 import { DatePicker } from "@/components/common/DatePicker";
 
-/** Filter bar above the table: status, with / without X-ray, visit date range and (admin lists) a patient search. */
+/** Filter bar above the table: risk label, with / without X-ray, visit date range and (admin lists) a patient search. */
 export function HistoryFilters({
   showSearch,
   query,
-  status,
+  label,
   film,
   from,
   to,
   onQuery,
-  onStatus,
+  onLabel,
   onFilm,
   onFrom,
   onTo,
@@ -24,12 +24,12 @@ export function HistoryFilters({
 }: {
   showSearch: boolean;
   query: string;
-  status: string;
+  label: string;
   film: string;
   from: string;
   to: string;
   onQuery: (value: string) => void;
-  onStatus: (value: string) => void;
+  onLabel: (value: string) => void;
   onFilm: (value: string) => void;
   onFrom: (value: string) => void;
   onTo: (value: string) => void;
@@ -37,16 +37,16 @@ export function HistoryFilters({
   dateError: boolean;
 }) {
   const [text, setText] = useState(query);
-  const active = !!status || !!film || !!from || !!to || !!query;
+  const active = !!label || !!film || !!from || !!to || !!query;
   return (
     <div className="filter-bar" role="search">
       <div className="filter-bar__item filter-bar__label">
         <Dropdown
-          ariaLabel="Lọc theo trạng thái"
-          value={status}
-          placeholder="-- Trạng thái --"
+          ariaLabel="Lọc theo nhãn rủi ro"
+          value={label}
+          placeholder="-- Chọn nhãn rủi ro --"
           options={Object.entries(OUTCOME_LABELS).map(([value, text]) => ({ value, label: text }))}
-          onChange={onStatus}
+          onChange={onLabel}
         />
       </div>
       <div className="filter-bar__item filter-bar__label">
