@@ -7,25 +7,35 @@ import { errorMessage } from "@/utils/format";
 import { Input } from "@/components/common/Input";
 import { Button } from "@/components/common/Button";
 import { Alert } from "@/components/common/Feedback";
+import { PasswordInput } from "@/components/auth/PasswordInput";
 
 /** Creates a patient account (role USER, with a linked patient record on the backend). */
-export function AccountForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
+export function AccountForm({
+  onSaved,
+  onCancel,
+}: {
+  onSaved: (name: string) => void;
+  onCancel: () => void;
+}) {
   const [form, setForm] = useState<AccountInput>({ name: "", email: "", phone: "", password: "" });
+  const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const valid = !validateAccount(form);
+  const mismatch = !!confirmation && confirmation !== form.password;
+  const valid = !validateAccount(form) && confirmation === form.password;
   const change = (key: keyof AccountInput) => (event: React.ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [key]: event.target.value });
   return (
     <form
-      className="stack"
+      className="stack account-form"
       onSubmit={async (event) => {
         event.preventDefault();
+        if (!valid) return;
         setBusy(true);
         setError("");
         try {
-          await userService.create(form);
-          onSaved();
+          const created = await userService.create(form);
+          onSaved(created.name);
         } catch (reason) {
           setError(errorMessage(reason));
         } finally {
@@ -61,20 +71,26 @@ export function AccountForm({ onSaved, onCancel }: { onSaved: () => void; onCanc
           }
         />
       </div>
-      <Input
-        label="Mật khẩu"
-        type="password"
-        autoComplete="new-password"
-        required
-        maxLength={72}
-        value={form.password}
-        onChange={change("password")}
-        error={form.password && !validPassword(form.password) ? PASSWORD_RULE : undefined}
-      />
-      <p className="notice">
-        Mật khẩu: {PASSWORD_RULE} Tài khoản mới có vai trò Bệnh nhân và được tạo kèm hồ sơ bệnh
-        nhân; người dùng tự cập nhật ngày sinh, nghề nghiệp trong trang hồ sơ.
-      </p>
+      <div className="form-grid">
+        <PasswordInput
+          label="Mật khẩu"
+          autoComplete="new-password"
+          required
+          maxLength={72}
+          value={form.password}
+          onChange={change("password")}
+          error={form.password && !validPassword(form.password) ? PASSWORD_RULE : undefined}
+        />
+        <PasswordInput
+          label="Xác nhận mật khẩu"
+          autoComplete="new-password"
+          required
+          maxLength={72}
+          value={confirmation}
+          onChange={(event) => setConfirmation(event.target.value)}
+          error={mismatch ? "Mật khẩu xác nhận không khớp." : undefined}
+        />
+      </div>
       <div className="form-actions">
         <Button variant="secondary" disabled={busy} onClick={onCancel}>
           Hủy

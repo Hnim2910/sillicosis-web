@@ -1,55 +1,34 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ScanLine } from "lucide-react";
-import type { Prediction } from "@/types/prediction";
 import { predictionOutcome, predictionService } from "@/services/predictionService";
 import { filmKey } from "@/utils/predictionDisplay";
 import { useAsync } from "@/hooks/useAsync";
-import { useAuth } from "@/contexts/AuthContext";
-import { errorMessage, formatDate, searchText } from "@/utils/format";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
-import { Button } from "@/components/common/Button";
 import { Loading } from "@/components/common/Loading";
-import { Alert, EmptyState, ErrorState } from "@/components/common/Feedback";
-import { Modal } from "@/components/common/Modal";
+import { EmptyState, ErrorState } from "@/components/common/Feedback";
 import { Pagination } from "@/components/common/Pagination";
-import { useToast } from "@/components/common/Toast";
 import { HistoryFilters } from "./HistoryFilters";
-import { HistoryTable, NoMatchSkeleton } from "./HistoryTable";
+import { HISTORY_COLUMNS, HistoryTable, NoMatchSkeleton } from "./HistoryTable";
 
 const PAGE_SIZE = 10;
 
 /**
- * Patient: own screenings. Admin: every screening; with `manage` they can also be deleted. The page itself never
- * scrolls: only the table body does, between its fixed header and the pagination footer.
+ * The signed-in patient's screenings. The page itself never scrolls: only the table body does, between its fixed
+ * header and the pagination footer.
  */
-export function PredictionHistory({ manage = false }: { manage?: boolean }) {
-  const { user } = useAuth();
-  const toast = useToast();
-  const admin = user?.role === "admin";
-  const loader = useCallback(
-    () => (admin ? predictionService.listAll() : predictionService.listMine()),
-    [admin],
-  );
-  const { data, loading, error, reload } = useAsync(loader);
-  const [query, setQuery] = useState("");
+export function PredictionHistory() {
+  const { data, loading, error, reload } = useAsync(predictionService.listMine);
   const [label, setLabel] = useState("");
   const [film, setFilm] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
-  const [remove, setRemove] = useState<Prediction | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [mutationError, setMutationError] = useState("");
   const dateError = !!from && !!to && from > to;
   const records = (data || []).filter(
     (prediction) =>
-      (!admin ||
-        searchText(`${prediction.user?.fullName ?? ""} ${prediction.user?.code ?? ""}`).includes(
-          searchText(query),
-        )) &&
       (!label || predictionOutcome(prediction) === label) &&
       (!film || filmKey(prediction) === film) &&
       (!from || prediction.examDate >= from) &&
@@ -70,30 +49,24 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
   return (
     <div className="table-page">
       <PageHeader
-        title={manage ? "Quản lý bản ghi" : "Lịch sử chẩn đoán"}
+        title="Lịch sử chẩn đoán"
         action={
-          !admin && (
-            <Link href="/prediction" className="btn btn-primary">
-              <ScanLine size={16} />
-              Chẩn đoán mới
-            </Link>
-          )
+          <Link href="/prediction" className="btn btn-primary">
+            <ScanLine size={16} />
+            Chẩn đoán mới
+          </Link>
         }
       />
       <HistoryFilters
-        showSearch={admin}
-        query={query}
         label={label}
         film={film}
         from={from}
         to={to}
-        onQuery={resetPage(setQuery)}
         onLabel={resetPage(setLabel)}
         onFilm={resetPage(setFilm)}
         onFrom={resetPage(setFrom)}
         onTo={resetPage(setTo)}
         onClear={() => {
-          setQuery("");
           setLabel("");
           setFilm("");
           setFrom("");
@@ -110,7 +83,7 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
         ) : !shown.length ? (
           data?.length ? (
             <div className="table-card__body">
-              <NoMatchSkeleton showPatient={admin} />
+              <NoMatchSkeleton columns={HISTORY_COLUMNS} />
             </div>
           ) : (
             <EmptyState
@@ -120,18 +93,7 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
           )
         ) : (
           <div className="table-card__body">
-            <HistoryTable
-              records={shown}
-              showPatient={admin}
-              onDelete={
-                manage && admin
-                  ? (record) => {
-                      setRemove(record);
-                      setMutationError("");
-                    }
-                  : undefined
-              }
-            />
+            <HistoryTable records={shown} offset={(currentPage - 1) * PAGE_SIZE} />
           </div>
         )}
         <Pagination
@@ -141,47 +103,6 @@ export function PredictionHistory({ manage = false }: { manage?: boolean }) {
           onPage={setPage}
         />
       </Card>
-      <Modal
-        open={!!remove}
-        title="Xoá lượt chẩn đoán?"
-        onClose={() => {
-          if (!busy) setRemove(null);
-        }}
-      >
-        <div className="stack">
-          {mutationError && <Alert>{mutationError}</Alert>}
-          <p>
-            Lượt chẩn đoán ngày <strong>{remove && formatDate(remove.examDate)}</strong> của{" "}
-            <strong>{remove?.user?.fullName}</strong> sẽ bị xoá khỏi lịch sử.
-          </p>
-          <div className="form-actions">
-            <Button variant="secondary" disabled={busy} onClick={() => setRemove(null)}>
-              Hủy
-            </Button>
-            <Button
-              variant="danger"
-              busy={busy}
-              onClick={async () => {
-                if (!remove) return;
-                setBusy(true);
-                setMutationError("");
-                try {
-                  await predictionService.remove(remove.id);
-                  setRemove(null);
-                  toast({ tone: "success", message: "Đã xoá lượt chẩn đoán khỏi lịch sử." });
-                  void reload();
-                } catch (reason) {
-                  setMutationError(errorMessage(reason));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Xác nhận xóa
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

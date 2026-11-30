@@ -1,52 +1,132 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import type { User } from "@/types/user";
 import { userService } from "@/services/userService";
 import { useAsync } from "@/hooks/useAsync";
 import { useAuth } from "@/contexts/AuthContext";
-import { ROLE_LABELS } from "@/constants/app";
 import { errorMessage, searchText } from "@/utils/format";
 import { PageHeader } from "@/components/common/PageHeader";
-import { Card, CardHeader } from "@/components/common/Card";
-import { Input, Select } from "@/components/common/Input";
+import { Card } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
-import { UserTable } from "./UserTable";
 import { Modal } from "@/components/common/Modal";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Loading } from "@/components/common/Loading";
-import { Alert, EmptyState, ErrorState } from "@/components/common/Feedback";
+import { EmptyState, ErrorState } from "@/components/common/Feedback";
+import { Pagination } from "@/components/common/Pagination";
+import { useToast } from "@/components/common/Toast";
+import { NoMatchSkeleton } from "@/components/prediction/PredictionHistory/HistoryTable";
 import { AccountForm } from "./AccountForm";
+import { UserFilters } from "./UserFilters";
+import { ACCOUNT_COLUMNS, UserTable, accountStatus } from "./UserTable";
+import type { AccountAction } from "./UserTable";
 
+const PAGE_SIZE = 10;
+
+/** Dialog wording per action: title, "Bạn có chắc chắn muốn <action> <name>?", button, toast. */
+const ACTIONS: Record<
+  AccountAction,
+  { title: string; action: string; button: string; done: string; destructive: boolean }
+> = {
+  lock: {
+    title: "Khóa tài khoản",
+    action: "khóa tài khoản",
+    button: "Khóa",
+    done: "Đã khóa tài khoản",
+    destructive: true,
+  },
+  unlock: {
+    title: "Mở khóa tài khoản",
+    action: "mở khóa tài khoản",
+    button: "Mở khóa",
+    done: "Đã mở khóa tài khoản",
+    destructive: false,
+  },
+  delete: {
+    title: "Xóa tài khoản",
+    action: "xóa tài khoản",
+    button: "Xóa",
+    done: "Đã xóa tài khoản",
+    destructive: true,
+  },
+};
+
+/**
+ * Accounts, laid out like the patient's history page: filters, a table whose body alone scrolls, pagination.
+ * `?focus=<id>` (from the dashboard) opens the page holding that account and highlights its row.
+ */
 export function UserManagement() {
   const { data, loading, error, reload } = useAsync(userService.list);
   const { user: currentUser } = useAuth();
+  const toast = useToast();
+  const focusId = useSearchParams().get("focus") ?? "";
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  // null until the user picks a page: then the page holding ?focus= (or the first one).
+  const [chosenPage, setPage] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
-  const [confirm, setConfirm] = useState<{
-    user: User;
-    action: "lock" | "unlock" | "delete";
-  } | null>(null);
+  const [confirm, setConfirm] = useState<{ user: User; action: AccountAction } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState("");
-  const [message, setMessage] = useState("");
-  const users = (data || []).filter(
-    (user) =>
+  const dateError = !!from && !!to && from > to;
+  const users = (data || []).filter((user) => {
+    const created = user.createdAt.slice(0, 10);
+    return (
       searchText(`${user.name} ${user.email} ${user.phone}`).includes(searchText(query)) &&
       (!role || user.role === role) &&
-      (!status || String(user.active) === status),
-  );
-  const actionLabels = {
-    lock: "Khóa tài khoản",
-    unlock: "Mở khóa tài khoản",
-    delete: "Xóa tài khoản",
-  };
+      (!status || accountStatus(user) === status) &&
+      (!from || (!!created && created >= from)) &&
+      (!to || (!!created && created <= to))
+    );
+  });
+  // Opened from the dashboard: start on the page holding the account (filters are empty at that point).
+  const focusIndex = focusId && data ? data.findIndex((user) => user.id === focusId) : -1;
+  const page = chosenPage ?? (focusIndex >= 0 ? Math.floor(focusIndex / PAGE_SIZE) + 1 : 1);
+  const pages = Math.max(1, Math.ceil(users.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages);
+  const shown = dateError ? [] : users.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const resetPage =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setPage(1);
+    };
+
+  // ...and bring its row into view once it is rendered.
+  useEffect(() => {
+    if (focusIndex < 0) return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(`account-${focusId}`)?.scrollIntoView({ block: "center" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [focusIndex, focusId]);
+
+  async function runAction() {
+    if (!confirm) return;
+    const { user, action } = confirm;
+    setBusy(true);
+    try {
+      await userService.changeStatus(user.id, action);
+      toast({ tone: "success", message: `${ACTIONS[action].done} ${user.name}.` });
+      void reload();
+    } catch (reason) {
+      toast({
+        tone: "error",
+        message: `Chưa thể ${ACTIONS[action].action} ${user.name}. ${errorMessage(reason)}`,
+      });
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  }
+
   return (
-    <>
+    <div className="table-page">
       <PageHeader
         title="Quản lý tài khoản"
-        description="Tạo tài khoản bệnh nhân, khoá/mở khoá hoặc xoá tài khoản."
         action={
           <Button onClick={() => setCreating(true)}>
             <Plus size={17} />
@@ -54,126 +134,85 @@ export function UserManagement() {
           </Button>
         }
       />
-      {message && (
-        <div className="mb-5">
-          <Alert tone="success">{message}</Alert>
-        </div>
-      )}
-      <Card>
-        <CardHeader
-          title="Danh sách tài khoản"
-          description={`${data?.length || 0} người dùng trong hệ thống`}
-        />
-        <div className="toolbar">
-          <Input
-            label="Tìm kiếm tài khoản"
-            placeholder="Họ tên, email hoặc số điện thoại…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <Select label="Vai trò" value={role} onChange={(event) => setRole(event.target.value)}>
-            <option value="">Tất cả vai trò</option>
-            {Object.entries(ROLE_LABELS).map(([key, value]) => (
-              <option key={key} value={key}>
-                {value}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Trạng thái"
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="true">Đang hoạt động</option>
-            <option value="false">Đã khóa</option>
-          </Select>
-        </div>
+      <UserFilters
+        query={query}
+        role={role}
+        status={status}
+        from={from}
+        to={to}
+        onQuery={resetPage(setQuery)}
+        onRole={resetPage(setRole)}
+        onStatus={resetPage(setStatus)}
+        onFrom={resetPage(setFrom)}
+        onTo={resetPage(setTo)}
+        onClear={() => {
+          setQuery("");
+          setRole("");
+          setStatus("");
+          setFrom("");
+          setTo("");
+          setPage(1);
+        }}
+        dateError={dateError}
+      />
+      <Card className="table-card">
         {loading ? (
           <Loading />
         ) : error ? (
           <ErrorState message={error} retry={reload} />
-        ) : !users.length ? (
-          <EmptyState
-            title="Không có tài khoản phù hợp"
-            description="Thử thay đổi điều kiện tìm kiếm hoặc bộ lọc."
-          />
+        ) : !shown.length ? (
+          data?.length ? (
+            <div className="table-card__body">
+              <NoMatchSkeleton columns={ACCOUNT_COLUMNS} />
+            </div>
+          ) : (
+            <EmptyState title="Chưa có tài khoản nào" />
+          )
         ) : (
-          <UserTable
-            users={users}
-            currentUserId={currentUser?.id || ""}
-            onAction={(user, action) => {
-              setConfirm({ user, action });
-              setActionError("");
-            }}
-          />
+          <div className="table-card__body">
+            <UserTable
+              users={shown}
+              offset={(currentPage - 1) * PAGE_SIZE}
+              currentUserId={currentUser?.id || ""}
+              focusId={focusId}
+              onAction={(user, action) => setConfirm({ user, action })}
+            />
+          </div>
         )}
-        <div className="table-footer">
-          Hiển thị {users.length} tài khoản
-          <span>Không thể tự khóa hoặc xóa tài khoản đang dùng</span>
-        </div>
+        <Pagination
+          page={currentPage}
+          pages={pages}
+          total={dateError ? 0 : users.length}
+          onPage={setPage}
+        />
       </Card>
-      <Modal open={creating} title="Thêm tài khoản bệnh nhân" onClose={() => setCreating(false)}>
+      <Modal
+        open={creating}
+        title="Thêm tài khoản bệnh nhân"
+        className="modal-brand"
+        onClose={() => setCreating(false)}
+      >
         <AccountForm
           onCancel={() => setCreating(false)}
-          onSaved={() => {
+          onSaved={(name) => {
             setCreating(false);
-            setMessage("Đã tạo tài khoản bệnh nhân.");
+            toast({ tone: "success", message: `Đã tạo tài khoản bệnh nhân ${name}.` });
             void reload();
           }}
         />
       </Modal>
-      <Modal
+      <ConfirmDialog
         open={!!confirm}
-        title={confirm ? actionLabels[confirm.action] : "Xác nhận"}
-        onClose={() => {
-          if (!busy) setConfirm(null);
-        }}
-      >
-        <div className="stack">
-          {actionError && <Alert>{actionError}</Alert>}
-          <p>
-            {confirm?.action === "delete"
-              ? "Xóa tài khoản"
-              : confirm?.action === "lock"
-                ? "Khóa quyền đăng nhập của"
-                : "Khôi phục quyền đăng nhập cho"}{" "}
-            <strong>{confirm?.user.name}</strong>?
-          </p>
-          {confirm?.action === "delete" && (
-            <p className="notice">
-              Tài khoản bị vô hiệu và không đăng nhập được nữa; hồ sơ bệnh nhân và các lượt khám vẫn
-              được lưu để tra cứu.
-            </p>
-          )}
-          <div className="form-actions">
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirm(null)}>
-              Hủy
-            </Button>
-            <Button
-              variant={confirm?.action === "unlock" ? "primary" : "danger"}
-              busy={busy}
-              onClick={async () => {
-                if (!confirm) return;
-                setBusy(true);
-                setActionError("");
-                try {
-                  await userService.changeStatus(confirm.user.id, confirm.action);
-                  setMessage(`${actionLabels[confirm.action]} thành công.`);
-                  setConfirm(null);
-                  void reload();
-                } catch (reason) {
-                  setActionError(errorMessage(reason));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Xác nhận
-            </Button>
-          </div>
-        </div>
-      </Modal>
-    </>
+        title={confirm ? ACTIONS[confirm.action].title : ""}
+        action={confirm ? ACTIONS[confirm.action].action : ""}
+        target={confirm?.user.name ?? ""}
+        confirmLabel={confirm ? ACTIONS[confirm.action].button : ""}
+        destructive={confirm ? ACTIONS[confirm.action].destructive : true}
+        irreversible={confirm?.action === "delete"}
+        busy={busy}
+        onConfirm={runAction}
+        onClose={() => setConfirm(null)}
+      />
+    </div>
   );
 }

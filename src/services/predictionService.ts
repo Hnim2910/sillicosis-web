@@ -20,10 +20,6 @@ export const predictionService = {
   listMine() {
     return apiAllPages<Prediction>("/api/predictions");
   },
-  /** Admin only: screenings of every patient. */
-  listAll() {
-    return apiAllPages<Prediction>("/api/predictions/all");
-  },
   get(id: string) {
     return apiRequest<Prediction>(path(id));
   },

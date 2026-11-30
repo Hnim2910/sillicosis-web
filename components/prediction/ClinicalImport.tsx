@@ -110,6 +110,7 @@ export function ClinicalImport({
       </Button>
       <Button
         variant="secondary"
+        className="btn-outline-primary"
         busy={exporting}
         disabled={disabled || !hasClinicalValue(draft)}
         title={hasClinicalValue(draft) ? undefined : "Chưa có thông tin nào trong form để xuất"}
@@ -119,7 +120,7 @@ export function ClinicalImport({
         Xuất file (.xlsx)
       </Button>
       <a
-        className={`btn btn-secondary${disabled ? " pointer-events-none opacity-60" : ""}`}
+        className={`btn btn-secondary btn-outline-primary${disabled ? " pointer-events-none opacity-60" : ""}`}
         href={TEMPLATE_URL}
         download={TEMPLATE_FILE_NAME}
       >

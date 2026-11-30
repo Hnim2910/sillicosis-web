@@ -17,8 +17,13 @@ export interface User {
   birthDate: string;
   /** Empty when the account has not set a gender yet. */
   gender: Gender | "";
-  /** Empty object when not filled in yet. */
+  /** Empty object when not filled in yet (and in admin lists, which never carry it). */
   tieuSu: TieuSu;
+  /** ISO instants; empty when unknown (never signed in, or not sent). */
+  createdAt: string;
+  lastLoginAt: string;
+  /** Temporarily locked after repeated wrong passwords until this instant; empty when not locked. */
+  lockedUntil: string;
 }
 
 export interface AccountInput {

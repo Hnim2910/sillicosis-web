@@ -50,6 +50,7 @@ import { Modal } from "@/components/common/Modal";
 import { useToast } from "@/components/common/Toast";
 import { XrayUpload } from "@/components/prediction/XrayUpload";
 import { ClinicalFields } from "@/components/prediction/ClinicalFields";
+import { DiagnosisProgress } from "@/components/prediction/DiagnosisProgress";
 import { ClinicalImport } from "@/components/prediction/ClinicalImport";
 import { ClinicalSheetSection } from "@/components/prediction/ClinicalSummary";
 import { StepProgress } from "@/components/prediction/StepProgress";
@@ -105,6 +106,8 @@ function PredictionForm({ user }: { user: User }) {
   const [importNotes, setImportNotes] = useState<Errors>({});
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  /** Screening saved: the progress line finishes its steps, then the result page opens. */
+  const [resultId, setResultId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [changes, setChanges] = useState<TieuSuChange[] | null>(null);
   const [updatingProfile, setUpdatingProfile] = useState(false);
@@ -219,7 +222,7 @@ function PredictionForm({ user }: { user: User }) {
         lamSang: toLamSang(sent),
         image: image?.file ?? null,
       });
-      router.push(`/prediction/${prediction.id}`);
+      setResultId(prediction.id);
     } catch (reason) {
       const message = errorMessage(reason);
       setError(message);
@@ -478,9 +481,11 @@ function PredictionForm({ user }: { user: User }) {
             </Button>
             <div className="wizard-footer__end">
               {busy && (
-                <small role="status" className="wizard-footer__hint">
-                  Đang phân tích, có thể mất tới 45 giây. Vui lòng không tải lại trang…
-                </small>
+                <DiagnosisProgress
+                  withImage={!!image}
+                  done={!!resultId}
+                  onFinished={() => router.push(`/prediction/${resultId}`)}
+                />
               )}
               <Button busy={busy} disabled={!!confirmBlocked} onClick={confirmAndSubmit}>
                 <ScanLine size={18} />

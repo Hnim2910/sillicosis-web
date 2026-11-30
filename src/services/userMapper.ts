@@ -13,9 +13,13 @@ export interface ApiUser {
   fullName: string;
   role: ApiRole;
   enabled: boolean;
-  birthDate: string | null;
-  gender: ApiGender | null;
-  tieuSu: TieuSu | null;
+  /** Admin lists (AccountResponse) leave out birthDate, gender and tieuSu. */
+  birthDate?: string | null;
+  gender?: ApiGender | null;
+  tieuSu?: TieuSu | null;
+  createdAt?: string | null;
+  lastLoginAt?: string | null;
+  lockedUntil?: string | null;
 }
 
 export interface ApiProfile {
@@ -42,6 +46,9 @@ export function toUser(user: ApiUser): User {
     birthDate: user.birthDate || "",
     gender: (user.gender?.toLowerCase() as Gender | undefined) || "",
     tieuSu: user.tieuSu ?? {},
+    createdAt: user.createdAt || "",
+    lastLoginAt: user.lastLoginAt || "",
+    lockedUntil: user.lockedUntil || "",
   };
 }
 

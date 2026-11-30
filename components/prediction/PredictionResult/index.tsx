@@ -351,7 +351,6 @@ export function PredictionResult({ id }: { id: string }) {
         action={
           succeeded && (
             <Button
-              variant="secondary"
               busy={exporting}
               disabled={!!prediction.image && !image.url}
               onClick={async () => {

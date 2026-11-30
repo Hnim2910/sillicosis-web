@@ -1,5 +1,6 @@
 import type { AccountInput } from "@/types/user";
 import { apiAllPages, apiRequest } from "@/lib/apiClient";
+import type { PageResponse } from "@/lib/apiClient";
 import { toUser } from "@/services/userMapper";
 import type { ApiUser } from "@/services/userMapper";
 import { PASSWORD_RULE, validEmail, validPassword, validVnMobile } from "@/utils/validation";
@@ -17,8 +18,14 @@ export function validateAccount(input: AccountInput) {
 // Admin-only endpoints of /api/users. Accounts created here always get the USER role
 // and a linked patient record; editing another account or changing roles is not supported.
 export const userService = {
+  /** Every account, newest first. */
   async list() {
     return (await apiAllPages<ApiUser>("/api/users")).map(toUser);
+  },
+  /** The `limit` most recently created accounts. */
+  async recent(limit: number) {
+    const page = await apiRequest<PageResponse<ApiUser>>(`/api/users?size=${limit}&sort=createdAt&direction=DESC`);
+    return page.content.map(toUser);
   },
   async create(input: AccountInput) {
     const problem = validateAccount(input);

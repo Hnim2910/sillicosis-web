@@ -17,10 +17,10 @@ export const NAVIGATION = [
     href: "/history",
     label: "Lịch sử chẩn đoán",
     icon: "history",
-    roles: ["patient", "admin"],
+    roles: ["patient"],
   },
+  // Admin: account management and statistics only, never screenings or other medical data.
   { href: "/admin/users", label: "Quản lý tài khoản", icon: "users", roles: ["admin"] },
-  { href: "/admin/records", label: "Quản lý bản ghi", icon: "records", roles: ["admin"] },
   // Reached from the account menu in the header, not listed in the sidebar.
   {
     href: "/profile",

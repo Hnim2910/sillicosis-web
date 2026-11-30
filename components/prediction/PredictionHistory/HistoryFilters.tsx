@@ -1,20 +1,16 @@
 "use client";
-import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { OUTCOME_LABELS } from "@/constants/app";
 import { FILM_LABELS } from "@/utils/predictionDisplay";
 import { Dropdown } from "@/components/common/Dropdown";
 import { DatePicker } from "@/components/common/DatePicker";
 
-/** Filter bar above the table: risk label, with / without X-ray, visit date range and (admin lists) a patient search. */
+/** Filter bar above the table: risk label, with / without X-ray and visit date range. */
 export function HistoryFilters({
-  showSearch,
-  query,
   label,
   film,
   from,
   to,
-  onQuery,
   onLabel,
   onFilm,
   onFrom,
@@ -22,13 +18,10 @@ export function HistoryFilters({
   onClear,
   dateError,
 }: {
-  showSearch: boolean;
-  query: string;
   label: string;
   film: string;
   from: string;
   to: string;
-  onQuery: (value: string) => void;
   onLabel: (value: string) => void;
   onFilm: (value: string) => void;
   onFrom: (value: string) => void;
@@ -36,8 +29,7 @@ export function HistoryFilters({
   onClear: () => void;
   dateError: boolean;
 }) {
-  const [text, setText] = useState(query);
-  const active = !!label || !!film || !!from || !!to || !!query;
+  const active = !!label || !!film || !!from || !!to;
   return (
     <div className="filter-bar" role="search">
       <div className="filter-bar__item filter-bar__label">
@@ -70,36 +62,11 @@ export function HistoryFilters({
           <DatePicker ariaLabel="Ngày khám đến" value={to} invalid={dateError} onChange={onTo} />
         </div>
       </div>
-      {showSearch && (
-        <form
-          className="filter-bar__search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onQuery(text);
-          }}
-        >
-          <input
-            aria-label="Tìm theo tên hoặc mã bệnh nhân"
-            placeholder="Tên hoặc mã bệnh nhân"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              if (!event.target.value) onQuery("");
-            }}
-          />
-          <button type="submit" aria-label="Tìm kiếm">
-            <Search size={17} />
-          </button>
-        </form>
-      )}
       {active && (
         <button
           type="button"
           className="filter-bar__clear"
-          onClick={() => {
-            setText("");
-            onClear();
-          }}
+          onClick={onClear}
         >
           <X size={15} />
           Xoá bộ lọc

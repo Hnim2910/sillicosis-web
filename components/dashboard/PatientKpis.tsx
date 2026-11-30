@@ -6,25 +6,15 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Prediction } from "@/types/prediction";
 import { predictionOutcome } from "@/services/predictionService";
 import { formatDate } from "@/utils/format";
 import { formatChance } from "@/utils/predictionDisplay";
+import { KpiCards } from "./KpiCards";
+import type { Kpi } from "./KpiCards";
 
 const DAY = 24 * 60 * 60 * 1000;
-
-interface Kpi {
-  label: string;
-  value: string;
-  unit?: string;
-  /** 10px line right under the value. */
-  detail?: string;
-  caption: ReactNode;
-  icon: LucideIcon;
-  tone: "teal" | "blue" | "amber" | "green";
-}
 
 const percentOf = (count: number, total: number) =>
   total ? `${Math.round((count / total) * 100)}%` : "0%";
@@ -113,29 +103,5 @@ export function PatientKpis({ predictions, now }: { predictions: Prediction[]; n
     },
   ];
 
-  return (
-    <div className="kpi-grid">
-      {items.map((item) => (
-        <div key={item.label} className={`kpi-card kpi-${item.tone}`}>
-          <div className="kpi-top">
-            <span className="kpi-label">{item.label}</span>
-            <span className="kpi-icon">
-              <item.icon size={18} />
-            </span>
-          </div>
-          <p className="kpi-value">
-            {item.value}
-            {item.unit && <small>{item.unit}</small>}
-          </p>
-          {item.detail && (
-            <p>
-              <span className="kpi-detail">{item.detail}</span>
-            </p>
-          )}
-          <p className="kpi-caption">{item.caption}</p>
-          <span className="kpi-decor" aria-hidden="true" />
-        </div>
-      ))}
-    </div>
-  );
+  return <KpiCards items={items} />;
 }

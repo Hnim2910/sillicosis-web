@@ -3,7 +3,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  ClipboardList,
   History,
   LayoutDashboard,
   ScanLine,
@@ -21,7 +20,6 @@ const icons = {
   scan: ScanLine,
   history: History,
   users: ShieldCheck,
-  records: ClipboardList,
   profile: UserRound,
 };
 

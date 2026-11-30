@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
+import type { AnimationEvent } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from "lucide-react";
 
@@ -36,13 +37,19 @@ const DURATION: Record<ToastTone, number> = {
 
 /**
  * One notification: slides in from the right; the bar at the bottom shows the time left and its animation end
- * closes the toast, so hovering pauses both.
+ * closes the toast, so hovering pauses both. Closing slides it back out past the right edge before removal.
  */
 function ToastCard({ toast, onClose }: { toast: ToastItem; onClose: () => void }) {
   const Icon = ICONS[toast.tone];
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => setLeaving(true);
+  const done = (event: AnimationEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget && event.animationName === "toast-slide-out") onClose();
+  };
   return (
     <div
-      className={`toast toast-${toast.tone}`}
+      className={`toast toast-${toast.tone}${leaving ? " is-leaving" : ""}`}
+      onAnimationEnd={done}
       role={toast.tone === "error" || toast.tone === "warning" ? "alert" : "status"}
       style={{ "--toast-duration": `${DURATION[toast.tone]}ms` } as CSSProperties}
     >
@@ -51,10 +58,10 @@ function ToastCard({ toast, onClose }: { toast: ToastItem; onClose: () => void }
         <strong>{toast.title}</strong>
         <p>{toast.message}</p>
       </div>
-      <button type="button" className="toast-close" aria-label="Đóng thông báo" onClick={onClose}>
+      <button type="button" className="toast-close" aria-label="Đóng thông báo" onClick={leave}>
         <X size={18} />
       </button>
-      <span className="toast-progress" aria-hidden="true" onAnimationEnd={onClose} />
+      <span className="toast-progress" aria-hidden="true" onAnimationEnd={leave} />
     </div>
   );
 }

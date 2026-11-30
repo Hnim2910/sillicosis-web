@@ -440,6 +440,9 @@ test("tiểu sử: pre-filled from the profile, differences listed, saved with t
     active: true,
     birthDate: "1980-05-06",
     gender: "female",
+    createdAt: "",
+    lastLoginAt: "",
+    lockedUntil: "",
     tieuSu: {
       cviec: "Thợ mài đá",
       tuoinghe: 12.5,

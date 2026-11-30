@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eye, SearchX, Trash2 } from "lucide-react";
+import { Eye, SearchX } from "lucide-react";
 import type { Prediction } from "@/types/prediction";
 import { predictionOutcome } from "@/services/predictionService";
 import { OUTCOME_LABELS, OUTCOME_TONES } from "@/constants/app";
@@ -8,24 +8,26 @@ import { formatDate } from "@/utils/format";
 import { formatChance, mainChance } from "@/utils/predictionDisplay";
 
 /**
- * Screenings table: Ngày khám, Tỷ lệ rủi ro, Nhãn rủi ro, Có phim X-quang, Thời gian tạo, Hành động (plus the
- * patient first in admin lists). The header stays visible while the body scrolls inside its container.
+ * Screenings table: STT, Ngày khám, Tỷ lệ rủi ro, Nhãn rủi ro, Có phim X-quang, Thời gian tạo, Hành động. Fixed
+ * column widths (no horizontal scroll); the header stays visible while the body scrolls. `offset`: rows before
+ * this page, for the STT.
  */
-export function HistoryTable({
-  records,
-  showPatient,
-  onDelete,
-}: {
-  records: Prediction[];
-  showPatient: boolean;
-  onDelete?: (record: Prediction) => void;
-}) {
+export function HistoryTable({ records, offset = 0 }: { records: Prediction[]; offset?: number }) {
   return (
-    <table className="data-table">
+    <table className="data-table is-fixed">
       <caption className="sr-only">Lịch sử chẩn đoán</caption>
+      <colgroup>
+        <col className="col-stt" />
+        <col />
+        <col />
+        <col />
+        <col />
+        <col style={{ width: "19%" }} />
+        <col style={{ width: "120px" }} />
+      </colgroup>
       <thead>
         <tr>
-          {showPatient && <th>Bệnh nhân</th>}
+          <th className="center">STT</th>
           <th>Ngày khám</th>
           <th className="num">Tỷ lệ rủi ro mắc bệnh</th>
           <th>Nhãn rủi ro</th>
@@ -35,22 +37,13 @@ export function HistoryTable({
         </tr>
       </thead>
       <tbody>
-        {records.map((prediction) => {
+        {records.map((prediction, index) => {
           const outcome = predictionOutcome(prediction);
           const chance = mainChance(prediction);
           const day = formatDate(prediction.examDate);
           return (
             <tr key={prediction.id}>
-              {showPatient && (
-                <td>
-                  <div className="cell-person">
-                    <div>
-                      <strong>{prediction.user?.fullName}</strong>
-                      <small>{prediction.user?.code}</small>
-                    </div>
-                  </div>
-                </td>
-              )}
+              <td className="center">{offset + index + 1}</td>
               <td>{day}</td>
               <td className="num">
                 {chance === null ? (
@@ -74,17 +67,6 @@ export function HistoryTable({
                   >
                     <Eye size={17} />
                   </Link>
-                  {onDelete && (
-                    <button
-                      type="button"
-                      className="icon-action is-danger"
-                      aria-label={`Xoá lượt chẩn đoán ngày ${day}`}
-                      title="Xoá"
-                      onClick={() => onDelete(prediction)}
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  )}
                 </div>
               </td>
             </tr>
@@ -95,7 +77,8 @@ export function HistoryTable({
   );
 }
 
-const COLUMNS = [
+export const HISTORY_COLUMNS = [
+  "STT",
   "Ngày khám",
   "Tỷ lệ rủi ro mắc bệnh",
   "Nhãn rủi ro",
@@ -105,8 +88,7 @@ const COLUMNS = [
 ];
 
 /** No record matches the filters: the table outline with placeholder rows and the message over them. */
-export function NoMatchSkeleton({ showPatient }: { showPatient: boolean }) {
-  const columns = [...(showPatient ? ["Bệnh nhân"] : []), ...COLUMNS];
+export function NoMatchSkeleton({ columns }: { columns: string[] }) {
   return (
     <div className="no-match">
       <table className="data-table" aria-hidden="true">

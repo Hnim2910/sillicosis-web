@@ -28,14 +28,12 @@ const TIEU_SU_SECTIONS: [string, string][] = [
 ];
 
 interface Account {
-  name: string;
   phone: string;
   gender: Gender | "";
   birthDate: string;
 }
 
 const accountOf = (user: User): Account => ({
-  name: user.name,
   phone: user.phone,
   gender: user.gender,
   birthDate: user.birthDate,
@@ -48,7 +46,7 @@ const draftOf = (user: User): ClinicalDraft => ({
 
 /**
  * Personal profile: account details and (for a patient) the tiểu sử in one form. Read-only until "Chỉnh sửa";
- * the e-mail address and the patient code never change here.
+ * the full name, the e-mail address and the patient code never change here.
  */
 function ProfileEditor({ user }: { user: User }) {
   const toast = useToast();
@@ -58,10 +56,6 @@ function ProfileEditor({ user }: { user: User }) {
   const [draft, setDraft] = useState<ClinicalDraft>(() => draftOf(user));
   const [busy, setBusy] = useState(false);
 
-  const nameError =
-    account.name.trim().length < 2 || account.name.trim().length > 150
-      ? "Họ tên dài 2–150 ký tự."
-      : undefined;
   const phoneError = !validVnMobile(account.phone)
     ? "Số di động Việt Nam không hợp lệ."
     : undefined;
@@ -69,7 +63,7 @@ function ProfileEditor({ user }: { user: User }) {
     account.birthDate && !validPastDate(account.birthDate) ? "Ngày sinh không hợp lệ." : undefined;
   const clinicalErrors = patient ? validateTieuSuDraft(draft) : {};
   const invalid =
-    !!nameError || !!phoneError || !!birthError || Object.keys(clinicalErrors).length > 0;
+    !!phoneError || !!birthError || Object.keys(clinicalErrors).length > 0;
 
   function cancel() {
     setAccount(accountOf(user));
@@ -82,7 +76,7 @@ function ProfileEditor({ user }: { user: User }) {
     setBusy(true);
     try {
       await authService.updateProfile({
-        name: account.name,
+        name: user.name,
         email: user.email,
         phone: account.phone,
         birthDate: account.birthDate,
@@ -136,14 +130,13 @@ function ProfileEditor({ user }: { user: User }) {
         >
           {editing ? (
             <FormSection title="Thông tin tài khoản">
-              <FieldCell label="Họ và tên" htmlFor="pf-name" span={4} error={nameError} required>
-                <input
-                  id="pf-name"
-                  value={account.name}
-                  maxLength={150}
-                  aria-invalid={!!nameError}
-                  onChange={(event) => set({ name: event.target.value })}
-                />
+              <FieldCell
+                label="Họ và tên"
+                htmlFor="pf-name"
+                span={4}
+                note="Họ và tên không thể thay đổi."
+              >
+                <input id="pf-name" value={user.name} readOnly />
               </FieldCell>
               <FieldCell
                 label="Email"

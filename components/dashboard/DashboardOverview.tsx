@@ -1,28 +1,30 @@
 "use client";
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ScanLine, UserRoundPen } from "lucide-react";
+import { ScanLine, UserRoundPen } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAsync } from "@/hooks/useAsync";
 import { dashboardService } from "@/services/dashboardService";
+import { adminStatsService } from "@/services/adminStatsService";
+import { userService } from "@/services/userService";
 import { predictionOutcome } from "@/services/predictionService";
 import type { Prediction, PredictionOutcome } from "@/types/prediction";
 import type { User } from "@/types/user";
 import { needsProfileSetup } from "@/utils/tieuSu";
 import { PageHeader } from "@/components/common/PageHeader";
-import { Card, CardHeader } from "@/components/common/Card";
 import { Loading } from "@/components/common/Loading";
-import { EmptyState, ErrorState } from "@/components/common/Feedback";
-import { HistoryTable } from "@/components/prediction/PredictionHistory/HistoryTable";
-import { StatCards } from "./StatCards";
+import { ErrorState } from "@/components/common/Feedback";
 import { ResultDistribution } from "./ResultDistribution";
-import { QuickActions } from "./QuickActions";
 import { PatientKpis } from "./PatientKpis";
 import { LatestResultCard } from "./LatestResultCard";
 import { RecentPredictions } from "./RecentPredictions";
 import { ResultGuide } from "./ResultGuide";
 import { ProfileSetupDialog, setupPostponed } from "./ProfileSetupDialog";
+import { AdminKpis } from "./admin/AdminKpis";
+import { DailyPredictionsChart } from "./admin/DailyPredictionsChart";
+import { RecentAccounts } from "./admin/RecentAccounts";
+import { HourlyActivityChart } from "./admin/HourlyActivityChart";
 
 function countOutcomes(predictions: Prediction[]) {
   const counts: Record<PredictionOutcome, number> = { Co: 0, Khong: 0, FAILED: 0 };
@@ -31,7 +33,7 @@ function countOutcomes(predictions: Prediction[]) {
 }
 
 function PatientOverview({ user }: { user: User }) {
-  const loader = useCallback(() => dashboardService.getOverview("patient"), []);
+  const loader = useCallback(() => dashboardService.getOverview(), []);
   const { data, loading, error, reload, setData } = useAsync(loader);
   const [setupOpen, setSetupOpen] = useState(
     () => needsProfileSetup(user) && !setupPostponed(user.id),
@@ -88,46 +90,32 @@ function PatientOverview({ user }: { user: User }) {
   );
 }
 
-/** Admin dashboard: unchanged layout for now (admin pages are out of scope of this redesign). */
+/**
+ * Admin dashboard: system performance and accounts only (no screening results or medical data). Four KPI cards,
+ * screenings per day beside the newest accounts, then activity by hour of day.
+ */
 function AdminOverview() {
-  const loader = useCallback(() => dashboardService.getOverview("admin"), []);
+  const loader = useCallback(
+    () => Promise.all([adminStatsService.get(), userService.recent(4)]),
+    [],
+  );
   const { data, loading, error, reload } = useAsync(loader);
   return (
     <>
-      <PageHeader title="Tổng quan" description="Hoạt động sàng lọc của mọi bệnh nhân." />
+      <PageHeader title="Tổng quan" description="Hiệu năng hệ thống và tài khoản người dùng." />
       {loading ? (
         <Loading />
       ) : error || !data ? (
         <ErrorState message={error || "Chưa thể tải tổng quan."} retry={reload} />
       ) : (
-        <>
-          <StatCards
-            role="admin"
-            patients={data.patients}
-            visits={data.predictions.length}
-            counts={data.counts}
-          />
-          <div className="dashboard-grid">
-            <ResultDistribution counts={data.counts} />
-            <QuickActions role="admin" />
+        <div className="stack overview admin-overview">
+          <AdminKpis stats={data[0]} />
+          <div className="overview-row">
+            <DailyPredictionsChart daily={data[0].daily} />
+            <RecentAccounts users={data[1]} />
           </div>
-          <Card>
-            <CardHeader
-              title="Lượt chẩn đoán gần đây"
-              action={
-                <Link href="/history" className="text-link">
-                  Xem tất cả
-                  <ArrowRight size={14} />
-                </Link>
-              }
-            />
-            {data.predictions.length ? (
-              <HistoryTable records={data.predictions.slice(0, 5)} showPatient />
-            ) : (
-              <EmptyState title="Chưa có lượt chẩn đoán nào" />
-            )}
-          </Card>
-        </>
+          <HourlyActivityChart hourly={data[0].hourly} days={data[0].windowDays} />
+        </div>
       )}
     </>
   );

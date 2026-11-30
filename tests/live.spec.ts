@@ -54,26 +54,26 @@ async function syntheticPng(page: Page, size: number) {
 test.describe("admin", () => {
   test.skip(!ADMIN.id || !ADMIN.password, "Thiếu E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD");
 
-  test("signs in and opens users, records and dashboard", async ({ page }) => {
+  test("signs in and opens accounts and dashboard, never screenings", async ({ page }) => {
     await login(page, ADMIN);
     await expect(page).toHaveURL(/\/admin\/users$/);
-    await expect(page.getByText("Danh sách tài khoản")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Sửa tài khoản/ })).toHaveCount(0);
-    await page.goto("/admin/records");
-    await expect(page.getByRole("heading", { name: "Quản lý bản ghi" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Quản lý tài khoản" })).toBeVisible();
+    await expect(page.getByText("Danh sách tài khoản")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Lịch sử chẩn đoán" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Quản lý bản ghi" })).toHaveCount(0);
     await page.goto("/dashboard");
-    await expect(page.getByText("Lượt chẩn đoán gần đây")).toBeVisible();
-    await expect(page.getByText("Chỉ sử dụng cho mục đích demo")).toHaveCount(0);
+    await expect(page.getByText("Lượt chẩn đoán theo ngày")).toBeVisible();
+    await expect(page.getByText("Tài khoản đăng ký gần đây")).toBeVisible();
+    await expect(page.getByText("Hoạt động người dùng theo giờ")).toBeVisible();
   });
 });
 
-/** Deletes a screening created by a write test; needs the admin account. */
+/** Deletes a screening created by a write test, as its owner (admins cannot reach screenings). */
 async function removePrediction(id: string) {
-  if (!ADMIN.id || !ADMIN.password) return;
   const response = await fetch(`${API_URL}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identifier: ADMIN.id, password: ADMIN.password }),
+    body: JSON.stringify({ identifier: PATIENT.id, password: PATIENT.password }),
   });
   const { accessToken } = (await response.json()) as { accessToken: string };
   const headers = { Authorization: `Bearer ${accessToken}` };
