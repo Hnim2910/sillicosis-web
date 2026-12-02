@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { validPastDate, validVnMobile } from "@/utils/validation";
 import { wrapText } from "@/utils/wrapText";
+import { diagnosisSteps, stepIndex, stepPercent } from "@/utils/diagnosisSteps";
 import {
   clinicalServerErrors,
   emptyClinicalDraft,
@@ -522,4 +523,29 @@ test("history table: label plus the percentage", () => {
   expect(shortResult(failed)).toBe("Bị lỗi");
   expect(FILM_LABELS[filmKey(ok)]).toBe("Có phim");
   expect(FILM_LABELS[filmKey(failed)]).toBe("Không phim");
+});
+
+test("diagnosis steps follow the server: skipped steps are passed over, the percentage never reaches 100% alone", () => {
+  const withImage = diagnosisSteps(true);
+  expect(withImage.map((step) => step.stage)).toEqual([
+    "received",
+    "check",
+    "ocr",
+    "features",
+    "scoring",
+  ]);
+  expect(diagnosisSteps(false).map((step) => step.stage)).toEqual(["received", "scoring"]);
+  expect(stepIndex(withImage, "ocr")).toBe(2);
+  expect(stepIndex(withImage, null)).toBeNull();
+  expect(stepIndex(withImage, "unknown")).toBeNull();
+  // a clinical-only screening has no image steps: the server's "scoring" is its last step
+  expect(stepIndex(diagnosisSteps(false), "scoring")).toBe(1);
+  expect(stepIndex(diagnosisSteps(false), "ocr")).toBeNull();
+  for (const step of withImage) {
+    expect(stepPercent(step, 0)).toBe(0);
+    expect(stepPercent(step, step.ms)).toBeGreaterThan(55);
+    expect(stepPercent(step, step.ms)).toBeLessThan(70);
+    expect(stepPercent(step, 10 * 60_000)).toBeLessThanOrEqual(95.01);
+    expect(stepPercent(step, 2000)).toBeLessThanOrEqual(stepPercent(step, 4000));
+  }
 });

@@ -174,7 +174,9 @@ function ResultCard({
                 <dt>{metric.label}</dt>
                 <dd>
                   {metric.note && (
-                    <span className={`metric-note ${metric.above ? "metric-note--above" : "metric-note--below"}`}>
+                    <span
+                      className={`metric-note ${metric.above ? "metric-note--above" : "metric-note--below"}`}
+                    >
                       {metric.note}
                     </span>
                   )}

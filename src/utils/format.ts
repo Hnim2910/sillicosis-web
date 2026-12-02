@@ -40,3 +40,11 @@ export function searchText(value: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/g, "d");
 }
+
+/** A fresh id for one screening request (UUID; crypto.randomUUID needs a secure context, so fall back to random bytes). */
+export function newRequestId() {
+  const random = globalThis.crypto;
+  if (typeof random.randomUUID === "function") return random.randomUUID();
+  const bytes = random.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

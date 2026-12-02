@@ -45,3 +45,7 @@ next-env.d.ts
 
 # Local verification artifacts
 /.data/
+
+# IDE
+.idea/
+.vscode/

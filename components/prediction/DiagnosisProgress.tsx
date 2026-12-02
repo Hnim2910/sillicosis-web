@@ -1,58 +1,34 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
+import { predictionService } from "@/services/predictionService";
+import { diagnosisSteps, stepIndex, stepPercent } from "@/utils/diagnosisSteps";
 
 /**
- * The screening is one request (upload, image check, model, saving) with no progress reported by the backend, so the
- * steps below are paced by their usual duration. The last step never reaches 100% by itself: it slows down towards
- * 95% until the answer arrives; then the remaining steps finish quickly and `onFinished` is called.
+ * The step shown is the one the server reports (polled every POLL_MS while the screening request runs); inside a step
+ * the percentage moves smoothly and slows down towards 95%, so a step never shows ahead of the server. When the answer
+ * arrives the remaining steps finish quickly and `onFinished` is called.
  */
-type Step = { label: string; ms: number };
-
-const SEND: Step = { label: "Kiểm tra và gửi dữ liệu", ms: 1200 };
-const IMAGE_STEPS: Step[] = [
-  { label: "Kiểm tra chất lượng ảnh X-quang", ms: 2500 },
-  { label: "Phân tích ảnh X-quang", ms: 6000 },
-];
-const CLINICAL: Step = { label: "Phân tích thông tin lâm sàng", ms: 2500 };
-/** Last step: waits for the answer (time constant of the slow approach to 95%). */
-const RESULT: Step = { label: "Tổng hợp kết quả chẩn đoán", ms: 4000 };
-
+const POLL_MS = 500;
 /** Time each unfinished step takes once the answer is in. */
 const FAST_MS = 220;
 /** Pause on the last step at 100% before the result page opens. */
 const HOLD_MS = 160;
 
-export function diagnosisSteps(withImage: boolean) {
-  return [SEND, ...(withImage ? IMAGE_STEPS : []), CLINICAL, RESULT];
-}
-
 type Position = { index: number; percent: number };
-
-/** Where the steps are `elapsed` ms after the start, while the answer is still awaited. */
-function positionAt(steps: Step[], elapsed: number): Position {
-  let start = 0;
-  for (let index = 0; index < steps.length - 1; index++) {
-    const { ms } = steps[index];
-    if (elapsed < start + ms) return { index, percent: ((elapsed - start) / ms) * 100 };
-    start += ms;
-  }
-  const last = steps[steps.length - 1];
-  return {
-    index: steps.length - 1,
-    percent: 95 * (1 - Math.exp(-(elapsed - start) / last.ms)),
-  };
-}
 
 /**
  * One line: the current step and its percentage. When a step ends, its line slides down and fades out while the
  * next one comes in from above. `done`: the answer arrived; `onFinished` runs once every step shows 100%.
  */
 export function DiagnosisProgress({
+  requestId,
   withImage,
   done,
   onFinished,
 }: {
+  /** Sent as X-Request-Id with the screening request; the server reports its steps under it. */
+  requestId: string;
   withImage: boolean;
   done: boolean;
   onFinished: () => void;
@@ -68,16 +44,48 @@ export function DiagnosisProgress({
     finished.current = onFinished;
   }, [onFinished]);
 
-  // Waiting for the answer: steps paced by time.
+  // Real step of the screening, as the server reports it (never used for the result, only for display).
+  const stage = useRef<string | null>(null);
+  useEffect(() => {
+    if (done) return;
+    let stopped = false;
+    let asking = false;
+    const poll = async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        const reported = await predictionService.progress(requestId);
+        if (!stopped && reported) stage.current = reported;
+      } catch {
+        // Progress is only for display: a failed poll keeps the last known step.
+      } finally {
+        asking = false;
+      }
+    };
+    void poll();
+    const timer = window.setInterval(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [done, requestId]);
+
+  // Waiting for the answer: the step follows the server, the percentage moves smoothly within it.
   useEffect(() => {
     if (done) return;
     const move = (next: Position) => {
       live.current = next;
       setPosition(next);
     };
-    const started = performance.now();
+    let index = live.current.index;
+    let stepStart = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      move(positionAt(steps, now - started));
+      const reported = stepIndex(steps, stage.current);
+      if (reported !== null && reported > index) {
+        index = reported;
+        stepStart = now;
+      }
+      move({ index, percent: stepPercent(steps[index], now - stepStart) });
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);

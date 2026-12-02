@@ -176,24 +176,6 @@
   border: 1px solid var(--card-border);
 }
 
-.prediction-checkbox {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  border: 1px solid #dfeaf0;
-  background: linear-gradient(180deg, rgba(246, 252, 253, 0.92), rgba(234, 247, 244, 0.9));
-  color: #37505d;
-  font-size: 14px;
-}
-
-.prediction-checkbox input {
-  margin-top: 2px;
-  width: 16px;
-  height: 16px;
-}
-
 .clinical-input-field {
   margin: 0;
 }

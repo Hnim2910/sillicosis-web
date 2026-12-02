@@ -196,13 +196,15 @@ interface RequestOptions {
   auth?: boolean;
   /** Gives up after this many milliseconds with ApiError code REQUEST_TIMEOUT (default: no limit). */
   timeoutMs?: number;
+  /** Extra request headers (e.g. X-Request-Id); never Authorization or Content-Type. */
+  headers?: Record<string, string>;
 }
 
 async function authorizedFetch(path: string, options: RequestOptions, accept: string) {
-  const { method = "GET", body, auth = true, timeoutMs } = options;
+  const { method = "GET", body, auth = true, timeoutMs, headers: extra } = options;
   const multipart = body instanceof FormData;
   const call = () => {
-    const headers: Record<string, string> = { Accept: accept };
+    const headers: Record<string, string> = { ...extra, Accept: accept };
     // The browser sets the multipart boundary itself.
     if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
     if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;

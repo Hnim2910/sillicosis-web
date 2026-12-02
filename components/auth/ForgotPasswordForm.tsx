@@ -34,6 +34,9 @@ export function ForgotPasswordForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [countdown, setCountdown] = useState(0);
+  /** E-mail the last code went to: within RESEND_SECONDS the backend silently ignores a new request for it. */
+  const [sentTo, setSentTo] = useState("");
+  const waitSameEmail = countdown > 0 && email.trim().toLowerCase() === sentTo;
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -59,6 +62,7 @@ export function ForgotPasswordForm() {
       await authService.forgotPassword(email);
       setOtp("");
       setStep("otp");
+      setSentTo(email.trim().toLowerCase());
       setCountdown(RESEND_SECONDS);
     });
 
@@ -115,9 +119,14 @@ export function ForgotPasswordForm() {
               onChange={(event) => setEmail(event.target.value)}
               placeholder="Nhập email đã đăng ký"
             />
-            <Button type="submit" busy={busy} disabled={!validEmail(email.trim())}>
-              Gửi mã xác nhận
+            <Button type="submit" busy={busy} disabled={!validEmail(email.trim()) || waitSameEmail}>
+              {waitSameEmail ? `Gửi lại mã sau ${countdown} giây` : "Gửi mã xác nhận"}
             </Button>
+            {waitSameEmail && (
+              <button type="button" className="text-link" onClick={() => setStep("otp")}>
+                Đã có mã? Nhập mã xác nhận
+              </button>
+            )}
           </form>
         )}
         {step === "otp" && (

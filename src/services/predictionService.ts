@@ -28,7 +28,7 @@ export const predictionService = {
    *  limit (201, status FAILED, errorCode PREDICT_TIMEOUT). Other model errors answer 4xx/5xx and save nothing.
    *  Invalid lamSang (unknown or derived column, wrong value) answers 400 VALIDATION_FAILED with fieldErrors keyed
    *  `lamSang.<column>`. The browser gives up after PREDICTION_TIMEOUT_MS. */
-  create(input: PredictionInput) {
+  create(input: PredictionInput, requestId?: string) {
     const form = new FormData();
     form.append(
       "data",
@@ -41,7 +41,16 @@ export const predictionService = {
       method: "POST",
       body: form,
       timeoutMs: PREDICTION_TIMEOUT_MS,
+      // Lets the server report the real step while this request runs (progress below).
+      headers: requestId ? { "X-Request-Id": requestId } : undefined,
     });
+  },
+  /** Real step of the screening sent with this X-Request-Id: received, check, ocr, features or scoring; null when
+   *  unknown yet. Only meant for display: callers ignore failures. */
+  progress(requestId: string) {
+    return apiRequest<{ stage?: string | null }>(
+      `/api/predictions/progress/${encodeURIComponent(requestId)}`,
+    ).then((body) => body.stage ?? null);
   },
   /** Only for a FAILED screening; the result is written back on the same screening. */
   retry(id: string) {

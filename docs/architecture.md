@@ -1,61 +1,40 @@
-# Kiến trúc frontend SilicoCare
+# Kiến trúc frontend SilicoCare (tóm tắt)
 
-## Nguồn nghiệp vụ và vai trò
+Tài liệu đầy đủ, cập nhật theo code: [overview.md](overview.md) (mục 7 cấu trúc thành phần, mục 8 luồng tuần tự, mục 10
+kiến trúc). File này chỉ tóm tắt các quyết định chính.
 
-Xây dựng theo `Nghiệp vụ.docx`. Backend hiện có hai vai trò; web ánh xạ `USER` → `patient`, `ADMIN` → `admin` (chỉ trong `src/services/userMapper.ts`).
+## Vai trò
 
-| Vai trò   | Phạm vi                                                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Khách     | Đăng ký tài khoản bệnh nhân, đăng nhập, quên mật khẩu                                                                         |
-| Bệnh nhân | Hồ sơ cá nhân, đổi mật khẩu, cập nhật hồ sơ bệnh nhân của mình, tạo lượt khám kèm ảnh, xem kết quả/lịch sử của mình, xuất PDF |
-| Admin     | Tạo/khoá/mở khoá/xoá tài khoản bệnh nhân (không tự khoá/xoá mình), xem/sửa hồ sơ bệnh nhân, tra cứu và xoá lượt khám          |
+Backend có hai vai trò; web ánh xạ `USER` → `patient`, `ADMIN` → `admin` (chỉ trong `src/services/userMapper.ts`).
 
-Vai trò Bác sĩ, Kỹ thuật viên, đánh giá chuyên môn, ghi chú/đánh giá bản ghi và XAI chưa có ở backend nên đã ẩn khỏi giao diện.
+| Vai trò | Phạm vi trên web |
+|---|---|
+| Khách | Đăng ký, đăng nhập, quên mật khẩu (OTP qua email) |
+| Bệnh nhân | Tổng quan, Chẩn đoán mới (3 bước), kết quả, lịch sử, xuất PDF, hồ sơ và tiểu sử, đổi mật khẩu |
+| Quản trị viên | Tổng quan thống kê hệ thống, quản lý tài khoản. **Không** có màn hình nào hiện dữ liệu y tế |
 
-## Tham khảo MediScan
+Không có vai trò bác sĩ, kỹ thuật viên.
 
-MediScan hiện có `app/`, `components/auth/`, `components/dashboard/`, `components/ui/`, `config/dashboard.tsx`, `hooks/`, `lib/` và Tailwind/CSS variables. Các route như `app/dashboard/patients/page.tsx` ghép `DashboardShell` với component nghiệp vụ. Navigation dùng Next Link và usePathname. UI dùng functional component, export có tên và TypeScript.
-
-Áp dụng các mẫu chia component, shell/header/nav, card/form/table/dialog, upload/results, alias import và biến màu. Viết mới component cho nghiệp vụ Silicosis; không sao chép logic pneumonia, gọi backend thật, auth thật, batch/comparison hay component kết quả lớn của MediScan. Dự án mới dùng Tailwind 4 và Next 16 theo tài liệu trong package đang cài.
-
-## Cấu trúc
+## Tầng
 
 ```text
-components/
-  common/       Button, Input, Modal, Table, Loading, Feedback, Card, Badge, PageHeader
-  layout/       Header, Sidebar, MainLayout
-  auth/         AuthLayout, LoginForm, RegisterForm, ForgotPasswordForm
-  dashboard/    DashboardOverview, StatCards, ResultDistribution, QuickActions
-  patient/      PatientList, PatientTable, PatientForm, PatientCard, PatientDetail
-  prediction/   PredictionWorkspace, VisitFields, XrayUpload, XrayViewer, PredictionResult, PredictionHistory
-  admin/        UserManagement, UserTable, AccountForm
-  profile/      ProfileOverview, ProfileForm, PasswordForm
-src/
-  app/          Chỉ page, layout, routing, route loading/error và style entry
-  constants/    Nhãn vai trò/kết quả, menu, thông báo
-  contexts/     AuthContext
-  hooks/        useAsync, useImageUrl
-  lib/          apiClient
-  services/     auth, userMapper, user, patient, visit, image, dashboard, report
-  styles/       CSS base, layout, auth, workspace và responsive
-  types/        user, patient, visit
-  utils/        validation, format, visitForm, visitDisplay, wrapText
+src/app/        Định tuyến (App Router); (workspace)/ dùng chung MainLayout, chặn trang theo vai trò
+components/     Giao diện: common, layout, auth, dashboard (+ admin), prediction, profile, admin
+src/services/   Gọi API, đổi dữ liệu backend ↔ web, PDF (reportService)
+src/lib/        apiClient: Bearer token, làm mới phiên, chuẩn hoá lỗi, timeout, header tuỳ chọn
+src/utils/      Logic thuần: form lâm sàng, nhập/xuất Excel, hiển thị kết quả, tiểu sử, bước tiến độ, kiểm tra dữ liệu
+src/constants/  115 trường lâm sàng (khớp /schema của mô hình), menu, nhãn, thông báo
 ```
 
-`@/components/*` trỏ đến `components/*` ở gốc. Các import `@/*` khác trỏ đến `src/*`. Route group `(workspace)` chia sẻ một layout mà không thay đổi URL.
+`@/components/*` trỏ tới `components/` ở gốc; `@/*` còn lại trỏ tới `src/`. Component **không** gọi `fetch` trực tiếp.
 
 ## Luồng dữ liệu
 
-Component → service → `src/lib/apiClient.ts` → backend. `apiClient` gắn Bearer token, khi gặp 401 thì refresh đúng một lần (các request đồng thời dùng chung một promise, các tab xếp hàng qua Web Lock vì refresh token xoay vòng) rồi gửi lại; refresh thất bại thì xoá phiên và về `/login`. Lỗi backend thành `ApiError` (mã lỗi, `fieldErrors`, `details`). `apiAllPages` đọc hết các trang (100 bản ghi/trang, tối đa 50 trang).
-
-Mỗi service giữ kiểu dữ liệu backend ở nội bộ và trả kiểu của web (`Patient`, `Visit`, `User`). Kiểm tra quyền và dữ liệu cuối cùng do backend quyết định; web kiểm tra trước cùng quy tắc để báo lỗi sớm (`validation.ts`, `visitForm.ts`).
-
-Ảnh: `imageService.prepare` kiểm tra định dạng/kích thước ở trình duyệt, `upload` gửi multipart (ảnh trùng → dùng lại id cũ), `contentUrl` tải ảnh có token thành object URL; `useImageUrl` giải phóng URL khi đổi ảnh.
-
-Lượt khám: tạo lượt khám kèm `imageId` thì backend tự chạy chẩn đoán. `POST /api/visits/{id}/predictions` chạy lại; dịch vụ chẩn đoán lỗi vẫn trả 201 với trạng thái `FAILED` và mã lỗi được dịch sang tiếng Việt (`PREDICTION_ERRORS`).
-
-Các màn hình: `/login`, `/register`, `/forgot-password`, `/dashboard`, `/patients`, `/patients/[id]`, `/prediction`, `/prediction/[id]`, `/history`, `/history/[id]`, `/profile`, `/admin/users`, `/admin/records`. `/prediction/[id]` và `/history/[id]` cùng hiển thị một lượt khám theo id.
-
-## Báo cáo PDF
-
-Tạo ở trình duyệt khi lượt khám có kết quả thành công: thông tin bệnh nhân, ngày khám, ảnh, nhãn/xác suất/ngưỡng, mô hình và phiên bản, các chỉ số đã nhập, lưu ý. Các trang được rasterize để giữ font tiếng Việt nên PDF không có lớp text tìm kiếm được.
+- Component → service → `src/lib/apiClient.ts` → backend REST (`NEXT_PUBLIC_API_URL`). Web không gọi thẳng service AI.
+- Access token chỉ trong bộ nhớ tab; refresh token trong `localStorage`. Gặp 401 thì làm mới đúng một lần; các tab dùng
+  chung một lần làm mới qua Web Locks vì refresh token xoay vòng; thất bại thì về `/login`.
+- Lỗi backend thành `ApiError` (`code`, `message`, `fieldErrors`); web hiện `message` tiếng Việt và lỗi theo ô.
+- Một lượt chẩn đoán là **một request multipart** (`data` JSON + `file` ảnh), kèm header `X-Request-Id`; trong lúc chờ,
+  web hỏi `GET /api/predictions/progress/{id}` để hiện bước thật.
+- Ảnh và file Excel được kiểm tra/đọc/ghi ngay trên trình duyệt; phiếu PDF tạo bằng jsPDF với font Be Vietnam Pro nhúng
+  (chữ vector, tìm kiếm được).

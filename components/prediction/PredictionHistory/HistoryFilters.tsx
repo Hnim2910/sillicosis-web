@@ -63,11 +63,7 @@ export function HistoryFilters({
         </div>
       </div>
       {active && (
-        <button
-          type="button"
-          className="filter-bar__clear"
-          onClick={onClear}
-        >
+        <button type="button" className="filter-bar__clear" onClick={onClear}>
           <X size={15} />
           Xoá bộ lọc
         </button>

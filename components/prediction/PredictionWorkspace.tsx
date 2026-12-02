@@ -17,7 +17,12 @@ import { authService } from "@/services/authService";
 import { predictionService } from "@/services/predictionService";
 import { ApiError } from "@/lib/apiClient";
 import type { User } from "@/types/user";
-import { MODEL_LIMITATIONS, NO_IMAGE_NOTE } from "@/constants/app";
+import {
+  MODEL_LIMITATIONS,
+  NO_IMAGE_NOTE,
+  NOT_CHEST_XRAY,
+  XRAY_CHECK_NOTICE,
+} from "@/constants/app";
 import { TIEU_SU_KEYS, VISIT_GROUPS } from "@/constants/clinicalFields";
 import {
   CLINICAL_OTHER_ERRORS,
@@ -38,7 +43,7 @@ import {
   tieuSuChanges,
 } from "@/utils/tieuSu";
 import type { TieuSuChange } from "@/utils/tieuSu";
-import { errorMessage, formatDate, today } from "@/utils/format";
+import { errorMessage, formatDate, newRequestId, today } from "@/utils/format";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardHeader } from "@/components/common/Card";
 import { Button } from "@/components/common/Button";
@@ -59,7 +64,7 @@ type Errors = Record<string, string>;
 
 const IMAGE_REQUIREMENTS = [
   "Phim X-quang ngực thẳng (tư thế sau – trước hoặc trước – sau), thấy đủ hai phế trường.",
-  "Ảnh gốc xuất từ máy hoặc ảnh chụp/scan phim rõ nét, không lóa, không cắt mất vùng phổi.",
+  "Ảnh gốc xuất từ máy hoặc ảnh scan phim rõ nét, màu xám (ảnh có màu như ảnh chụp bằng điện thoại sẽ bị từ chối), không lóa, không cắt mất vùng phổi.",
   "Không dùng ảnh CT, phim nghiêng, ảnh chụp màn hình có chữ hoặc ảnh không phải phim phổi.",
   "Định dạng PNG hoặc JPEG, dung lượng tối đa 10 MB, cạnh ngắn từ 256 pixel.",
 ];
@@ -100,7 +105,8 @@ function PredictionForm({ user }: { user: User }) {
   const [examDate, setExamDate] = useState(today);
   const [draft, setDraft] = useState<ClinicalDraft>(() => initialDraft(user));
   const [image, setImage] = useState<LocalImage | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
+  /** The model found no lungs on the chosen image (NOT_CHEST_XRAY): cleared when the image changes. */
+  const [imageRejected, setImageRejected] = useState("");
   // Imported values that could not be read (red, cleared field by field as the user edits) and plain notes.
   const [importErrors, setImportErrors] = useState<Errors>({});
   const [importNotes, setImportNotes] = useState<Errors>({});
@@ -108,6 +114,8 @@ function PredictionForm({ user }: { user: User }) {
   const [busy, setBusy] = useState(false);
   /** Screening saved: the progress line finishes its steps, then the result page opens. */
   const [resultId, setResultId] = useState<string | null>(null);
+  /** Sent with the request so the server can report which step is running (see DiagnosisProgress). */
+  const [requestId, setRequestId] = useState("");
   const [error, setError] = useState("");
   const [changes, setChanges] = useState<TieuSuChange[] | null>(null);
   const [updatingProfile, setUpdatingProfile] = useState(false);
@@ -143,8 +151,8 @@ function PredictionForm({ user }: { user: User }) {
       ? "Cần có thông tin lâm sàng hoặc ảnh X-quang."
       : invalidCount
         ? `Còn ${invalidCount} ô thông tin cần sửa.`
-        : image && !confirmed
-          ? "Cần xác nhận ảnh là phim X-quang ngực thẳng."
+        : image && imageRejected
+          ? "Ảnh đang chọn không phải phim X-quang phổi hợp lệ. Hãy chọn ảnh khác."
           : "";
 
   useEffect(
@@ -213,18 +221,31 @@ function PredictionForm({ user }: { user: User }) {
   }
 
   async function submit() {
+    const requestId = newRequestId();
+    setRequestId(requestId);
     setBusy(true);
     setError("");
     setServerErrors({});
     try {
-      const prediction = await predictionService.create({
-        examDate,
-        lamSang: toLamSang(sent),
-        image: image?.file ?? null,
-      });
+      const prediction = await predictionService.create(
+        {
+          examDate,
+          lamSang: toLamSang(sent),
+          image: image?.file ?? null,
+        },
+        requestId,
+      );
       setResultId(prediction.id);
     } catch (reason) {
       const message = errorMessage(reason);
+      if (reason instanceof ApiError && reason.code === NOT_CHEST_XRAY) {
+        // Not a lung X-ray: back to the image step, the image stays so the user sees which one was refused.
+        setImageRejected(message);
+        setStep(1);
+        toast({ tone: "error", message });
+        setBusy(false);
+        return;
+      }
       setError(message);
       toast({ tone: "error", message: `Không thể thực hiện chẩn đoán. ${message}` });
       if (reason instanceof ApiError) {
@@ -263,7 +284,7 @@ function PredictionForm({ user }: { user: User }) {
 
   const steps = [
     { title: "Thông tin lâm sàng", enabled: !busy, done: hasClinical && !invalidCount },
-    { title: "Ảnh X-quang", enabled: !busy, done: !!image && confirmed },
+    { title: "Ảnh X-quang", enabled: !busy, done: !!image },
     {
       title: "Xác nhận và chẩn đoán",
       enabled: !busy && !confirmBlocked,
@@ -347,10 +368,11 @@ function PredictionForm({ user }: { user: User }) {
                   value={image}
                   onChange={(next) => {
                     setImage(next);
-                    setConfirmed(false);
+                    setImageRejected("");
                   }}
                   disabled={busy}
                 />
+                {imageRejected && image && <Alert>{imageRejected}</Alert>}
               </div>
             </Card>
             <Card className="xray-step__card">
@@ -362,30 +384,8 @@ function PredictionForm({ user }: { user: User }) {
                   ))}
                 </ul>
                 <div className="xray-step__notes">
-                  <Alert tone="info">
-                    Hệ thống chưa tự nhận biết loại ảnh. Ảnh không phải phim X-quang ngực thẳng vẫn
-                    được hệ thống phân tích và cho kết quả sai, vì vậy hãy kiểm tra kỹ trước khi
-                    gửi.
-                  </Alert>
-                  {image ? (
-                    <label className="prediction-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={confirmed}
-                        disabled={busy}
-                        onChange={(event) => setConfirmed(event.target.checked)}
-                      />
-                      <span>
-                        Tôi xác nhận đây là phim X-quang ngực thẳng của chính tôi, chụp gần với ngày
-                        khám.
-                        {!confirmed && (
-                          <small className="block field-error">Cần xác nhận để tiếp tục.</small>
-                        )}
-                      </span>
-                    </label>
-                  ) : (
-                    hasClinical && <p className="notice">{NO_IMAGE_NOTE}</p>
-                  )}
+                  <Alert tone="info">{XRAY_CHECK_NOTICE}</Alert>
+                  {!image && hasClinical && <p className="notice">{NO_IMAGE_NOTE}</p>}
                 </div>
               </div>
             </Card>
@@ -482,6 +482,7 @@ function PredictionForm({ user }: { user: User }) {
             <div className="wizard-footer__end">
               {busy && (
                 <DiagnosisProgress
+                  requestId={requestId}
                   withImage={!!image}
                   done={!!resultId}
                   onFinished={() => router.push(`/prediction/${resultId}`)}

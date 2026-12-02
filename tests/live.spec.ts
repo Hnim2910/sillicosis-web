@@ -145,7 +145,6 @@ test.describe("patient", () => {
     const next = page.getByRole("button", { name: /^Tiếp tục/ });
     // An image is only sent after confirming it is a frontal chest X-ray.
     await expect(next).toBeDisabled();
-    await page.getByLabel(/Tôi xác nhận đây là phim X-quang ngực thẳng/).check();
     await next.click();
     await page.getByRole("button", { name: "Chẩn đoán", exact: true }).click();
     const onlyThisTime = page.getByRole("button", { name: "Chỉ dùng cho lần này" });

@@ -37,6 +37,11 @@ export const PREDICTION_ERRORS: Record<string, string> = {
   PREDICT_INVALID_INPUT:
     "Thông tin lâm sàng có giá trị hệ thống không nhận. Hãy kiểm tra lại các ô đã nhập.",
 };
+/** Error code of a screening refused because the image is not a lung X-ray (the model found no lungs on it). */
+export const NOT_CHEST_XRAY = "NOT_CHEST_XRAY";
+/** Shown on the image step: the system checks the image before screening. */
+export const XRAY_CHECK_NOTICE =
+  "Hệ thống tự động nhận diện ảnh trước khi chẩn đoán. Ảnh không được xác định là phim X-quang phổi sẽ bị từ chối và không được chẩn đoán. Vui lòng sử dụng phim X-quang ngực thẳng, rõ nét, đúng chiều.";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const RESULT_NOTICE =
   "Kết quả mang tính sàng lọc tham khảo; cần khám bác sĩ chuyên khoa để được chẩn đoán.";
