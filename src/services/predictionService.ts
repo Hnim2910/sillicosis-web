@@ -5,9 +5,10 @@ import { apiAllPages, apiBlob, apiRequest } from "@/lib/apiClient";
 
 const path = (id: string) => `/api/predictions/${encodeURIComponent(id)}`;
 
-/** The backend waits 45 s for the model (PREDICT_TIMEOUT) and then saves the screening as "Bị lỗi"; the browser
- *  waits a little longer for the upload, image check and that answer. */
-export const PREDICTION_TIMEOUT_MS = 60_000;
+/** The backend waits PREDICT_TIMEOUT (45 s by default) for the model and then saves the screening as "Bị lỗi"; the
+ *  browser waits a little longer for the upload, image check and that answer. Set NEXT_PUBLIC_PREDICTION_TIMEOUT_MS
+ *  (bundled at build time) above the backend's limit when the model runs on a slow CPU. */
+export const PREDICTION_TIMEOUT_MS = Number(process.env.NEXT_PUBLIC_PREDICTION_TIMEOUT_MS) || 60_000;
 
 /** Label of a screening: the model's own baoNguyCo (score ≥ threshold of the with / without X-ray group). */
 export function predictionOutcome(prediction: Prediction): PredictionOutcome {

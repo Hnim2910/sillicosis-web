@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Docker: `next build` gom server và các gói cần chạy vào .next/standalone (xem Dockerfile).
+  output: "standalone",
 };
 
 export default nextConfig;

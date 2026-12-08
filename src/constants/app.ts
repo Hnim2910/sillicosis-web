@@ -29,7 +29,7 @@ export const PREDICTION_ERRORS: Record<string, string> = {
   PREDICT_UNAVAILABLE: "Dịch vụ phân tích đang không hoạt động. Vui lòng thử lại sau.",
   PREDICT_DISABLED: "Chức năng phân tích đang tạm tắt. Vui lòng thử lại sau.",
   PREDICT_TIMEOUT:
-    "Mô hình không trả kết quả trong 45 giây nên lượt này được ghi nhận là bị lỗi. Vui lòng thử lại.",
+    "Mô hình không trả kết quả trong thời gian cho phép nên lượt này được ghi nhận là bị lỗi. Vui lòng thử lại.",
   PREDICT_IMAGE_REJECTED:
     "Dịch vụ phân tích từ chối ảnh này. Hãy dùng ảnh X-quang ngực thẳng rõ nét khác.",
   PREDICT_BAD_RESPONSE: "Dịch vụ phân tích trả về kết quả không hợp lệ. Vui lòng thử lại.",

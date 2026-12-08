@@ -10,3 +10,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 *.tsbuildinfo
+test-results
+playwright-report
+.idea
+.vscode
+Dockerfile
+.dockerignore
+*.docx

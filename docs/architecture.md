@@ -1,6 +1,6 @@
 # Kiến trúc frontend SilicoCare (tóm tắt)
 
-Tài liệu đầy đủ, cập nhật theo code: [overview.md](overview.md) (mục 7 cấu trúc thành phần, mục 8 luồng tuần tự, mục 10
+Tài liệu đầy đủ, cập nhật theo code: [overview_FE.md](overview_FE.md) (mục 7 cấu trúc thành phần, mục 8 luồng tuần tự, mục 10
 kiến trúc). File này chỉ tóm tắt các quyết định chính.
 
 ## Vai trò

@@ -3,7 +3,7 @@
 > **Dành cho:** thành viên mới và người viết báo cáo đồ án. Đọc khoảng 30 phút là nắm được giao diện web làm gì, gồm
 > những màn hình nào, code nằm ở đâu, chạy và kiểm thử thế nào.
 > **Phạm vi:** chỉ phần **frontend web** (Next.js). Backend, cơ sở dữ liệu và API có tài liệu riêng
-> ([`../../silicosis-backend/docs/overview.md`](../../silicosis-backend/docs/overview.md)). Mô hình AI do tài liệu của
+> ([`../../silicosis-backend/docs/overview_BE.md`](../../silicosis-backend/docs/overview_BE.md)). Mô hình AI do tài liệu của
 > thư mục `DO-AN` đảm nhiệm; ở đây chỉ mô tả **cách web hiển thị kết quả** của mô hình.
 > **Cập nhật:** 02/12/2026, đối chiếu với mã nguồn hiện tại. Code thay đổi thì **code là nguồn đúng**; hãy sửa lại tài
 > liệu này. `README.md`, `docs/architecture.md` (tóm tắt) và `docs/testing.md` (chi tiết kiểm thử) đi kèm file này.
@@ -459,7 +459,7 @@ sillicosis-web/
 ├── package.json                 Script: dev, build, start, lint, format, test:e2e, template:clinical
 ├── .env.example                 NEXT_PUBLIC_API_URL + tài khoản test E2E
 ├── AGENTS.md / CLAUDE.md        Next.js 16 khác bản cũ: đọc docs trong node_modules/next
-├── docs/                        overview.md (file này), architecture.md, testing.md (có đoạn cũ)
+├── docs/                        overview_FE.md (file này), architecture.md, testing.md
 ├── scripts/build-clinical-template.mts   Dựng file mẫu .xlsx từ clinicalFields
 ├── public/                      templates/ (file mẫu), fonts/ (Be Vietnam Pro, OFL)
 ├── src/
@@ -491,7 +491,11 @@ npm run dev                       # http://localhost:3000
 - Đổi `NEXT_PUBLIC_API_URL` thì khởi động lại `npm run dev`. Web chạy ở origin khác `localhost:3000` thì thêm origin đó
   vào CORS của backend.
 - Dev server đôi khi giữ bản cũ trên tab đã mở: tải lại hẳn trang (**Ctrl + F5**).
-- **Bản production:** `npm run build` → `npm run start` (hoặc chạy sau reverse proxy HTTPS cùng tên miền với API).
+- **Bản production:** `npm run build` → `npm run start`.
+- **Docker (đã chạy thử 08/12/2026):** `Dockerfile` build Next.js ở chế độ `standalone` (image ~340 MB). Toàn hệ thống
+  chạy bằng `silicosis-backend/deploy/docker-compose.yml`: Nginx phục vụ web và `/api` trên cùng một địa chỉ
+  (`NEXT_PUBLIC_API_URL=/`). `NEXT_PUBLIC_*` gắn vào bundle lúc build; `NEXT_PUBLIC_PREDICTION_TIMEOUT_MS` phải lớn hơn
+  `PREDICT_TIMEOUT` của backend.
 
 ## 11. Thử nghiệm và đánh giá
 
