@@ -106,8 +106,8 @@ Thông tin lâm sàng (**in đủ mọi trường**, để trống in "-"; dấu
 ## 4. Tổng quan nghiệp vụ trên giao diện
 
 ```
-Khách: Đăng ký / Đăng nhập (email hoặc SĐT) / Quên mật khẩu (email → OTP 6 số → mật khẩu mới)
-          │
+Khách: Đăng ký / Quên mật khẩu (email → OTP 6 số → mật khẩu mới) ─► Đăng nhập (email hoặc SĐT), kèm toast thành công
+          │                                                           (cả hai vai trò vào Tổng quan)
           ▼
 Bệnh nhân ─► Tổng quan (lần đầu: drawer "Hoàn thiện tiểu sử")
           ├─► Chẩn đoán mới: (1) Thông tin lâm sàng → (2) Ảnh X-quang → (3) Xác nhận và chẩn đoán
@@ -142,9 +142,14 @@ và chặn trang không đúng vai trò. Backend vẫn là nơi kiểm quyền c
 
 **Xác thực (khách)**
 - Đăng ký: họ tên, email, SĐT (không bắt buộc), mật khẩu + xác nhận; danh sách yêu cầu mật khẩu (8–72 ký tự, chữ hoa,
-  chữ thường, số, ký tự đặc biệt) đánh dấu khi gõ; kiểm tra giống backend (`src/utils/validation.ts`).
-- Đăng nhập bằng email hoặc SĐT; hiện thông báo khoá tạm (sau 5 lần sai) theo lỗi backend.
-- Quên mật khẩu 3 bước trên một trang: email → ô OTP 6 ô (`OtpInput`, dán được cả mã) → mật khẩu mới.
+  chữ thường, số, ký tự đặc biệt) đánh dấu khi gõ; kiểm tra giống backend (`src/utils/validation.ts`). Tạo xong
+  **không tự đăng nhập**: thu hồi ngay phiên backend trả về, chuyển tới `/login` kèm toast "Tạo tài khoản thành công".
+- Đăng nhập bằng email hoặc SĐT; hiện thông báo khoá tạm (sau 5 lần sai) theo lỗi backend. Thành công thì cả bệnh nhân
+  và admin đều vào **Tổng quan** (`/dashboard`).
+- Quên mật khẩu 3 bước trên một trang: email → ô OTP 6 ô (`OtpInput`, dán được cả mã) → mật khẩu mới. Đặt lại xong
+  chuyển ngay tới `/login` kèm toast "Đặt lại mật khẩu thành công".
+- Toast "mang sang" trang đăng nhập lưu tạm trong `sessionStorage` (`src/utils/flashToast.ts`), hiện một lần rồi xoá;
+  `AuthLayout` có `ToastProvider` riêng.
 
 **Tổng quan — bệnh nhân**
 - 4 KPI: Lượt chẩn đoán, Nguy cơ gần nhất, số lượt Có nguy cơ, số lượt Nguy cơ thấp (tính ở trình duyệt).

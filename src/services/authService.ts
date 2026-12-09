@@ -69,7 +69,10 @@ export const authService = {
       auth: false,
     }).catch(() => undefined);
   },
-  /** Backend signs the new patient in straight away. */
+  /**
+   * Creates the patient account without signing in: the user signs in on the login page afterwards. The backend
+   * answers with a session anyway, so its refresh token is revoked straight away (best effort) instead of stored.
+   */
   async register(input: AccountInput) {
     const response = await apiRequest<AuthResponse>("/api/auth/register", {
       method: "POST",
@@ -81,7 +84,12 @@ export const authService = {
       },
       auth: false,
     });
-    return startSession(response);
+    await apiRequest("/api/auth/logout", {
+      method: "POST",
+      body: { refreshToken: response.refreshToken },
+      auth: false,
+    }).catch(() => undefined);
+    return toUser(response.user);
   },
   async updateProfile(input: ProfileInput) {
     const user = await apiRequest<ApiUser>("/api/users/me", {

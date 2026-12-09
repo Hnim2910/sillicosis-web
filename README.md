@@ -21,7 +21,7 @@
 ## 📖 1. Giới thiệu dự án (Overview)
 
 Bệnh bụi phổi silic là bệnh nghề nghiệp tiến triển âm thầm, cần khám định kỳ và đọc phim X-quang chuyên khoa để phát hiện
-sớm. **SilicoCare** giúp người lao động và cơ sở y tế sàng lọc nhanh bằng mô hình AI kết hợp phim X-quang và thông tin
+sớm. **SilicoCare** giúp người lao động sàng lọc nhanh bằng mô hình AI kết hợp phim X-quang và thông tin
 lâm sàng.
 
 Phần web (repo này) đảm nhận:
@@ -167,7 +167,7 @@ Dev: file `.env.local` (mẫu `.env.example`). Docker: build arg trong `silicosi
 | Nhóm cấu hình | Tên biến | Mô tả | Giá trị mặc định |
 | --- | --- | --- | --- |
 | **Kết nối backend** | `NEXT_PUBLIC_API_URL` | Địa chỉ backend; `/` = cùng địa chỉ với web (qua Nginx) | `http://localhost:8080` (Docker: `/`) |
-| **Chẩn đoán** | `NEXT_PUBLIC_PREDICTION_TIMEOUT_MS` | Thời gian trình duyệt chờ một lượt (ms), lớn hơn `PREDICT_TIMEOUT` của backend | `60000` (Docker: `105000`) |
+| **Chẩn đoán** | `NEXT_PUBLIC_PREDICTION_TIMEOUT_MS` | Thời gian trình duyệt chờ một lượt (ms), lớn hơn `PREDICT_TIMEOUT` của backend | `60000` |
 | **Kiểm thử E2E** | `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` | Tài khoản admin để test (không dùng tài khoản thật) | — |
 | | `E2E_PATIENT_EMAIL` / `E2E_PATIENT_PASSWORD` | Tài khoản bệnh nhân để test | — |
 | | `E2E_WRITE` | `1` = cho phép test tạo rồi xoá dữ liệu thật | — |

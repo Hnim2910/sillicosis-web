@@ -7,15 +7,14 @@ import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Button } from "@/components/common/Button";
 import { Alert } from "@/components/common/Feedback";
 import { authService } from "@/services/authService";
-import { useAuth } from "@/contexts/AuthContext";
 import { errorMessage } from "@/utils/format";
+import { setFlashToast } from "@/utils/flashToast";
 import { validEmail, validPassword, validVnMobile } from "@/utils/validation";
 
 export function RegisterForm() {
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", confirm: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { refresh } = useAuth();
   const router = useRouter();
   const valid =
     form.name.trim().length >= 2 &&
@@ -39,10 +38,13 @@ export function RegisterForm() {
           setBusy(true);
           setError("");
           try {
-            // The backend signs the new account in, so go straight to the workspace.
+            // No automatic sign-in: the new patient signs in on the login page, which shows this notice.
             await authService.register(form);
-            await refresh();
-            router.replace("/dashboard");
+            setFlashToast({
+              tone: "success",
+              message: "Tạo tài khoản thành công. Vui lòng đăng nhập để tiếp tục.",
+            });
+            router.replace("/login");
           } catch (reason) {
             setError(errorMessage(reason));
             setBusy(false);

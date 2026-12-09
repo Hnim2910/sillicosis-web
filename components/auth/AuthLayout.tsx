@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ScanLine } from "lucide-react";
 import { Brand } from "@/components/common/Brand";
+import { ToastProvider } from "@/components/common/Toast";
 
 /** Sign-in, sign-up and password recovery: one fixed screen, the product story on the left, the form on the right. */
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -27,7 +28,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <div className="auth-mobile-brand">
           <Brand />
         </div>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </section>
     </main>
   );

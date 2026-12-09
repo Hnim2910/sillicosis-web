@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Input } from "@/components/common/Input";
 import { OtpInput } from "@/components/auth/OtpInput";
@@ -10,21 +11,22 @@ import { Alert } from "@/components/common/Feedback";
 import { authService } from "@/services/authService";
 import { ApiError } from "@/lib/apiClient";
 import { errorMessage } from "@/utils/format";
+import { setFlashToast } from "@/utils/flashToast";
 import { PASSWORD_RULE, validEmail, validPassword } from "@/utils/validation";
 
 // Backend only sends a new code 60 s after the previous one.
 const RESEND_SECONDS = 60;
 
-type Step = "email" | "otp" | "password" | "done";
+type Step = "email" | "otp" | "password";
 
 const STEP_TEXT: Record<Step, string> = {
   email: "Nhập email đã đăng ký. Chúng tôi sẽ gửi mã xác nhận gồm 6 chữ số.",
   otp: "Nhập mã gồm 6 chữ số trong email. Mã có hiệu lực trong 5 phút.",
   password: "Tạo mật khẩu mới cho tài khoản của bạn.",
-  done: "Mật khẩu đã được đặt lại.",
 };
 
 export function ForgotPasswordForm() {
+  const router = useRouter();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -84,7 +86,12 @@ export function ForgotPasswordForm() {
         setResetToken("");
         setPassword("");
         setConfirm("");
-        setStep("done");
+        // Straight to the login page, which shows this notice.
+        setFlashToast({
+          tone: "success",
+          message: "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.",
+        });
+        router.replace("/login");
       } catch (reason) {
         if (reason instanceof ApiError && reason.code === "INVALID_RESET_TOKEN") {
           setResetToken("");
@@ -192,24 +199,12 @@ export function ForgotPasswordForm() {
             </Button>
           </form>
         )}
-        {step === "done" && (
-          <>
-            <Alert tone="success">
-              Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.
-            </Alert>
-            <Link href="/login" className="btn btn-primary">
-              Đến trang đăng nhập
-            </Link>
-          </>
-        )}
       </div>
-      {step !== "done" && (
-        <p className="auth-switch">
-          <Link href="/login">
-            <ArrowLeft size={13} className="inline" /> Quay lại đăng nhập
-          </Link>
-        </p>
-      )}
+      <p className="auth-switch">
+        <Link href="/login">
+          <ArrowLeft size={13} className="inline" /> Quay lại đăng nhập
+        </Link>
+      </p>
     </div>
   );
 }

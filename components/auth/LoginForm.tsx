@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -9,7 +9,9 @@ import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Alert } from "@/components/common/Feedback";
 import { authService } from "@/services/authService";
 import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/components/common/Toast";
 import { errorMessage } from "@/utils/format";
+import { takeFlashToast } from "@/utils/flashToast";
 
 export function LoginForm() {
   const [identifier, setIdentifier] = useState("");
@@ -18,14 +20,21 @@ export function LoginForm() {
   const [error, setError] = useState("");
   const { refresh } = useAuth();
   const router = useRouter();
+  const toast = useToast();
+  // Notice left by sign-up or password reset before they sent the user here.
+  useEffect(() => {
+    const flash = takeFlashToast();
+    if (flash) toast(flash);
+  }, [toast]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const user = await authService.login(identifier, password);
+      await authService.login(identifier, password);
       await refresh();
-      router.replace(user.role === "admin" ? "/admin/users" : "/dashboard");
+      // Patients and admins both start on "Tổng quan".
+      router.replace("/dashboard");
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
