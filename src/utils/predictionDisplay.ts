@@ -1,8 +1,6 @@
 import type { Prediction } from "@/types/prediction";
 import { predictionOutcome } from "@/services/predictionService";
 import {
-  CHANCE_LABEL,
-  CLINICAL_CHANCE_LABEL,
   OUTCOME_LABELS,
   PREDICTION_ERRORS,
 } from "@/constants/app";
@@ -14,11 +12,6 @@ const numberFormat = new Intl.NumberFormat("vi-VN", {
   useGrouping: false,
 });
 
-/** 0.403 → "40,3%". */
-export function formatPercent(value: number) {
-  return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(value * 100)}%`;
-}
-
 /** Whole percent for the main number: 0.163 → "16%", below 1% → "<1%". */
 export function formatChance(value: number) {
   const percent = value * 100;
@@ -29,11 +22,6 @@ export function formatChance(value: number) {
 export function mainChance(prediction: Prediction): number | null {
   if (prediction.status !== "SUCCESS") return null;
   return prediction.xacSuat;
-}
-
-/** Name of the score: from the X-ray and the clinical information, or from the clinical information only. */
-export function chanceLabel(prediction: Prediction) {
-  return prediction.coAnh ? CHANCE_LABEL : CLINICAL_CHANCE_LABEL;
 }
 
 /** Model warnings to show as they are (empty lines dropped). */

@@ -296,7 +296,7 @@ MainLayout ─ Header (logo, avatar menu: Hồ sơ, Đổi mật khẩu, Đăng 
 ├── PredictionHistory ─ HistoryFilters, HistoryTable, Pagination
 ├── ProfileOverview ─ TieuSuForm · ChangePasswordPage
 └── UserManagement ─ UserFilters, UserTable, AccountForm (Modal), ConfirmDialog
-common/: Button, Input, Dropdown, DatePicker, Modal (drawer có hiệu ứng trượt), ConfirmDialog, Toast, Card, Table,
+common/: Button, Input, Dropdown, DatePicker, Modal (drawer có hiệu ứng trượt), ConfirmDialog, Toast, Card,
          Pagination, Badge, Feedback, Loading, PageHeader, FormSection, Brand
 ```
 

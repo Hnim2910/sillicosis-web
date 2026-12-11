@@ -18,9 +18,6 @@ export const OUTCOME_TONES: Record<PredictionOutcome, "warning" | "success" | "d
   Khong: "success",
   FAILED: "danger",
 };
-/** Name of the PG score, by what it was computed from. */
-export const CHANCE_LABEL = "Tỷ lệ rủi ro mắc bệnh";
-export const CLINICAL_CHANCE_LABEL = "Kết quả dựa trên thông tin lâm sàng";
 /** Shown on every clinical-only result. */
 export const NO_IMAGE_NOTE =
   "Kết quả chỉ dựa trên thông tin lâm sàng. Nên bổ sung phim X-quang ngực thẳng để kết quả chính xác và đầy đủ hơn.";
@@ -51,4 +48,3 @@ export const MODEL_LIMITATIONS = [
   "Khi có phim X-quang ngực thẳng, kết quả được ước tính từ cả phim và thông tin lâm sàng.",
   "Khi chỉ có thông tin lâm sàng, kết quả mang tính gợi ý có nên chụp phim hay không, chưa phải nghi bệnh.",
 ];
-export const MODEL_SCOPE_NOTICE = MODEL_LIMITATIONS.join(" ");
